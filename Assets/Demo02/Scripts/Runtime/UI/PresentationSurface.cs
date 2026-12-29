@@ -51,11 +51,16 @@ namespace Altaius.Demo02.UI
             var close=(RectTransform)Close.transform;close.sizeDelta=new Vector2(large?88:60,30*scale);close.anchoredPosition=new Vector2(-8,-7);var closeLabel=Close.GetComponentInChildren<Text>();closeLabel.fontSize=Mathf.RoundToInt((Style?Style.ControlFont:13)*scale);closeLabel.rectTransform.offsetMin=Vector2.zero;closeLabel.rectTransform.offsetMax=Vector2.zero;
             Icon.color=NativeUiPalette.Gold;Icon.rectTransform.anchorMin=Icon.rectTransform.anchorMax=new Vector2(0,1);Icon.rectTransform.pivot=new Vector2(0,1);Icon.rectTransform.anchoredPosition=new Vector2(12,-12);Icon.rectTransform.sizeDelta=new Vector2(22*scale,22*scale);
             float header=large?70:44,tabsHeight=Tabs&&Tabs.gameObject.activeSelf?34*scale:0;
-            if(Tabs){Tabs.offsetMin=new Vector2(10,-header-tabsHeight);Tabs.offsetMax=new Vector2(-10,-header);}
-            if(TabButtons!=null)foreach(var b in TabButtons)if(b){b.GetComponentInChildren<Text>().fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);var t=b.GetComponentInChildren<Text>().rectTransform;t.offsetMin=new Vector2(2,0);t.offsetMax=new Vector2(-2,0);}
+            if(Tabs){Tabs.offsetMin=new Vector2(13,-header-tabsHeight-3);Tabs.offsetMax=new Vector2(-13,-header-3);}
+            if(TabButtons!=null)foreach(var b in TabButtons)if(b){b.GetComponentInChildren<Text>().fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);if(SurfaceId=="settings"&&!large)b.GetComponentInChildren<Text>().fontSize=11;var t=b.GetComponentInChildren<Text>().rectTransform;t.offsetMin=new Vector2(2,0);t.offsetMax=new Vector2(-2,0);}
             bool hasFooter=Primary.gameObject.activeSelf||Secondary.gameObject.activeSelf||Tertiary.gameObject.activeSelf;
-            float footer=hasFooter?42*scale:8,status=string.IsNullOrEmpty(Status.text)?8:Mathf.Clamp(Status.preferredHeight+12,40*scale,88*scale),composer=Composer?96*scale:0;
+            float footer=hasFooter?(SurfaceId=="review"?57:42)*scale:8,status=string.IsNullOrEmpty(Status.text)?8:Mathf.Clamp(Status.preferredHeight+12,40*scale,88*scale),composer=Composer?96*scale:0;
             var sr=(RectTransform)Scroll.transform;sr.offsetMin=new Vector2(12,footer+status+composer);sr.offsetMax=new Vector2(-12,-header-tabsHeight-8);
+            if(SurfaceId=="settings")
+            {
+                Status.color=new Color(.22f,.155f,.105f);
+                if(MasterValue)MasterValue.color=new Color(.175f,.125f,.085f);
+            }
             Status.alignment=TextAnchor.UpperLeft;Status.verticalOverflow=VerticalWrapMode.Truncate;Status.rectTransform.anchorMin=Vector2.zero;Status.rectTransform.anchorMax=new Vector2(1,0);Status.rectTransform.offsetMin=new Vector2(12,footer);Status.rectTransform.offsetMax=new Vector2(-12,footer+status-4);
             if(Sidebar)Sidebar.gameObject.SetActive(false);
             var buttons=new[]{Primary,Secondary,Tertiary};int count=0;foreach(var b in buttons)if(b&&b.gameObject.activeSelf)count++;

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a5388c84a4064b247bb6992db90a9f02, type: 3}
   m_Name: CompactGameUi
   m_EditorClassIdentifier: 
-  SessionSize: {x: 282, y: 46}
+  SessionSize: {x: 204, y: 54}
   LeenaSize: {x: 200, y: 62}
   PanelWidth: 430
   WorkspaceWidth: 450

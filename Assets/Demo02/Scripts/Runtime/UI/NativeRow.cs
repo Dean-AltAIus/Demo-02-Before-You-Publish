@@ -61,7 +61,16 @@ namespace Altaius.Demo02.UI
             if (Body) Body.fontSize = Mathf.RoundToInt((Style?Style.BodyFont:14) * scale);
             if (Input) { Input.textComponent.fontSize = Mathf.RoundToInt((Style?Style.BodyFont:14) * scale); if (Input.placeholder is Text p) p.fontSize = Mathf.RoundToInt((Style?Style.BodyFont:14) * scale); }
             if (Input && InputLayout) InputLayout.preferredHeight=(Input.lineType==InputField.LineType.MultiLineNewline?(Style?Style.MultilineHeight:76):(Style?Style.InputHeight:34))*scale;
-            if (ActionLayout) ActionLayout.minHeight = (Style?Style.ControlHeight:32) * scale;
+            if(ActionLayout)
+            {
+                float minimum=(Style?Style.ControlHeight:32)*scale;
+                if(Caption && Caption.text.Length>32)
+                {
+                    var options=Caption.GetGenerationSettings(new Vector2(Mathf.Max(280,((RectTransform)transform).rect.width-34),0));
+                    minimum=Mathf.Max(minimum,Caption.cachedTextGeneratorForLayout.GetPreferredHeight(Caption.text,options)/Caption.pixelsPerUnit+14*scale);
+                }
+                ActionLayout.minHeight=minimum;
+            }
         }
     }
 }

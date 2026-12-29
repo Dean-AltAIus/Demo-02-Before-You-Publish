@@ -1,4 +1,4 @@
-using E=Altaius.Demo02.Domain.EnglishCopy;
+﻿using E=Altaius.Demo02.Domain.EnglishCopy;
 using System;
 using System.Linq;
 using System.Text;
@@ -65,8 +65,10 @@ namespace Altaius.Demo02.UI
         {
             if (Host.Session == null) return;
             var s = S; string pair = E.Format("campusexperimentprojection.lateupdate.assign.pairlabel.text.task.rubric","Task {s_task_version} / Rubric {s_rubric_version}","s_task_version",s.Task.Version,"s_rubric_version",s.Rubric.Version);
-            PairLabel.text = pair + "   |   " + (ViewId=="mark" && Model.Mark!=null ? Model.Mark.Work.SourceId+" > "+Model.Mark.CriterionId : s.Publication.ToString());
-            HudStatus.text = E.Format("workbenchview.updatestatus.assign.hudstatus.text.offline","{pair}   |   {s_clockminute_60_00}:{s_clockminute_60_00_4}   |   Offline","pair",pair,"s_clockminute_60_00",(s.ClockMinute / 60).ToString("00"),"s_clockminute_60_00_4",(s.ClockMinute % 60).ToString("00"));
+            PairLabel.text = pair + "   |   " + (ViewId=="mark" && Model.Mark!=null ? ReadingLabel(Model.Mark.Work.SourceId)+"  |  "+Model.Mark.CriterionId : s.Publication.ToString());
+            HudTitle.text = (s.ClockMinute / 60).ToString("00") + ":" + (s.ClockMinute % 60).ToString("00");
+            if(s.Notebook.Count==0 && s.Mode!=SessionMode.Presenter)HudTitle.text+="   "+E.Get("hud.first","Visit the studio");
+            HudStatus.text = pair + "    |    " + E.Get("hud.offline","Offline");
         }
         void Begin(string view, string title)
         {
@@ -123,6 +125,21 @@ namespace Altaius.Demo02.UI
             station = target;
             switch(target.Kind) { case StationKind.Experiment: OpenWorkList(); break; case StationKind.Review: OpenReview(); break; default: OpenSourceList(); break; }
         }
+        // Keep the exact receipt, inspection and presenter keys separate from button text.
+        static string ReadingLabel(string id)
+        {
+            if(id=="W_LIST")return E.Get("campus.sample.one","Response 1");
+            if(id=="W_COMPARE")return E.Get("campus.sample.two","Response 2");
+            if(id=="W_PITCH")return E.Get("campus.sample.three","Response 3");
+            if(id=="S_A")return E.Get("campus.source.a","Source A | Entrance counts");
+            if(id=="S_B")return E.Get("campus.source.b","Source B | Supplier brochure");
+            var last=id.Split('.').Last();
+            if(id.StartsWith("D02.outcome."))return E.Format("campus.outcome","Learning outcome {number}","number",last.TrimStart('O'));
+            if(id.StartsWith("D02.task."))return E.Format("campus.question","Task | Question {number}","number",last.TrimStart('Q'));
+            if(id.StartsWith("D02.rubric."))return E.Format("campus.criterion","Rubric | {criterion}","criterion",last);
+            return id;
+        }
+
         public void OpenSourceList()
         {
             Begin("sources",station.DisplayName);
@@ -131,7 +148,7 @@ namespace Altaius.Demo02.UI
             {
                 if (station.Kind == StationKind.Studio && id.StartsWith("D02.task.v") && !id.StartsWith("D02.task.v" + S.Task.Version + ".")) continue;
                 if (station.Kind == StationKind.Studio && id.StartsWith("D02.rubric.v") && !id.StartsWith("D02.rubric.v" + S.Rubric.Version + ".")) continue;
-                string selected = id; Action("Inspect."+id,((id)+(((S.Notebook.Any(p=>p.Reference.SourceId==id))?E.Get("workbenchview.opensourcelist.inspect.id.caption.value1.inspected.inspected","  |  Inspected"):E.Get("workbenchview.opensourcelist.inspect.id.caption.value1.open.open","  |  Open")))),()=>OpenPassage(selected,"sources"));
+                string selected = id; Action("Inspect."+id,((ReadingLabel(id))+(((S.Notebook.Any(p=>p.Reference.SourceId==id))?E.Get("workbenchview.opensourcelist.inspect.id.caption.value1.inspected.inspected","  |  Inspected"):E.Get("workbenchview.opensourcelist.inspect.id.caption.value1.open.open","  |  Open")))),()=>OpenPassage(selected,"sources"));
             }
             if(station.Kind == StationKind.Studio)
             {
@@ -148,10 +165,11 @@ namespace Altaius.Demo02.UI
         void RenderPassage()
         {
             var passage=visiblePassage;var source=passage.Reference.SourceId;var item=source.Split('.').Last();
+            if(source.StartsWith("D02.task."))item=item.TrimStart('Q');
             string title=((source.StartsWith("D02.task."))?E.Format("workbenchview.renderpassage.assign.string.title.task.question.task.question","Task {passage_reference_version} | Question {item}","passage_reference_version",passage.Reference.Version,"item",item):((source.StartsWith("D02.rubric."))?E.Format("workbenchview.renderpassage.assign.string.title.rubric.criterion.work.source.rubric.criterion.rubric.criterion","Rubric {passage_reference_version} | Criterion {item}","passage_reference_version",passage.Reference.Version,"item",item):((source.StartsWith("W_"))?E.Format("workbenchview.renderpassage.assign.string.title.rubric.criterion.work.source.work.source.work.work","Work {source}","source",source):E.Format("workbenchview.renderpassage.assign.string.title.rubric.criterion.work.source.work.source.source.source","Source {source}","source",source))));
-            Begin("passage",title);InspectedSourceId=source;
+            Begin("passage",source=="S_A"||source=="S_B"||source.StartsWith("W_")||source.StartsWith("D02.outcome.")?ReadingLabel(source):title);InspectedSourceId=source;
             Text("Passage.Body",((source.StartsWith("D02.task."))?E.Format("workbenchview.renderpassage.passage.body.heading.question.question","Question {item}","item",item):((source.StartsWith("D02.rubric."))?E.Get("workbenchview.renderpassage.passage.body.heading.current.criterion.literal.passage.current.criterion.current.criterion","Current criterion"):E.Get("workbenchview.renderpassage.passage.body.heading.current.criterion.literal.passage.literal.passage.literal.passage","Literal passage"))),passage.DisplayText);
-            Text("Passage.Identity",E.Get("workbenchview.renderpassage.passage.identity.heading.inspected.source","Inspected source"),E.Format("workbenchview.renderpassage.passage.identity.body.version.passage","{source} | Version {passage_reference_version}\nPassage {passage_reference_passageid}","source",source,"passage_reference_version",passage.Reference.Version,"passage_reference_passageid",passage.Reference.PassageId));
+            if(showProvenance)Text("Passage.Identity",E.Get("workbenchview.renderpassage.passage.identity.heading.inspected.source","Inspected source"),E.Format("workbenchview.renderpassage.passage.identity.body.version.passage","{source} | Version {passage_reference_version}\nPassage {passage_reference_passageid}","source",source,"passage_reference_version",passage.Reference.Version,"passage_reference_passageid",passage.Reference.PassageId));
             Action("Passage.Details",((showProvenance)?E.Get("presentationview.openreview.review.details.caption.hide.exact.provenance.hide.exact.provenance","Hide exact provenance"):E.Get("presentationview.openreview.review.details.caption.view.exact.provenance.view.exact.provenance","View exact provenance")),()=>{showProvenance=!showProvenance;RenderPassage();});
             if(showProvenance)Text("Passage.Provenance",E.Get("workbenchview.renderpassage.passage.provenance.heading.exact.sha.256","Exact SHA-256"),passage.Reference.Sha256);
             Buttons(E.Get("presentationview.openbrief.openbrief.caption.back","Back"),()=> { if(passageReturn == "notebook") OpenNotebook(); else OpenSourceList(); });FirstFocus();
@@ -162,7 +180,7 @@ namespace Altaius.Demo02.UI
             Text("Notebook.Intro",E.Get("workbenchview.opennotebook.notebook.intro.heading.permitted.content.only","Permitted content only"), ((S.Notebook.Count == 0)?E.Get("workbenchview.opennotebook.notebook.intro.body.your.notebook.is.empty.inspect.your.notebook.is.empty.inspect.a","Your notebook is empty. Inspect a passage at a campus station."):E.Get("workbenchview.opennotebook.notebook.intro.body.these.are.your.inspected.passages.these.are.your.inspected.passages.with","These are your inspected passages, with their original identities. Earlier document editions remain labelled by version.")));
             foreach(var passage in S.Notebook)
             {
-                Text("Notebook." + passage.Reference.SourceId, E.Format("workbenchview.opennotebook.notebook.passage.reference.sourceid.heading.v","{passage_reference_sourceid} | v{passage_reference_version}","passage_reference_sourceid",passage.Reference.SourceId,"passage_reference_version",passage.Reference.Version),passage.DisplayText);
+                Text("Notebook." + passage.Reference.SourceId, E.Format("workbenchview.opennotebook.notebook.passage.reference.sourceid.heading.v","{passage_reference_sourceid} | v{passage_reference_version}","passage_reference_sourceid",ReadingLabel(passage.Reference.SourceId),"passage_reference_version",passage.Reference.Version),passage.DisplayText);
             }
             Buttons(E.Get("workbenchview.openroutes.openroutes.heading.campus.routes","Campus routes"),OpenRoutes); FirstFocus();
         }
@@ -171,7 +189,7 @@ namespace Altaius.Demo02.UI
             Begin("works",E.Get("workbenchview.openworklist.openworklist.heading.experiment.table","Experiment table"));
             Text("Work.Intro",E.Get("workbenchview.openworklist.work.intro.heading.choose.fictional.work","Choose fictional work"), E.Get("workbenchview.openworklist.work.intro.body.open.the.literal.work.before.assigning","Open the literal work before assigning its passage to an inspected criterion. Marks and rationale are your hypothesis."));
             foreach(var id in Host.Session.InspectableSourceIds(InspectionLocation.ExperimentTable))
-            { string work = id; Action("Work."+id,E.Format("workbenchview.openworklist.work.id.caption.inspect","Inspect {id}","id",id),()=>OpenWork(work)); }
+            { string work = id; Action("Work."+id,E.Format("workbenchview.openworklist.work.id.caption.inspect","Inspect {id}","id",ReadingLabel(id)),()=>OpenWork(work)); }
             Action("Work.Folios",E.Get("workbenchview.openworklist.work.folios.caption.inspect.current.task.and.rubric.folios","Inspect current task and rubric folios"),()=>Gameplay.DirectRoute("studio"));
             Action("Work.History",E.Get("workbenchview.openworklist.work.history.caption.compare.current.marks.and.history","Compare current marks and history"),OpenHistory);
             Buttons(E.Get("workbenchview.openroutes.openroutes.heading.campus.routes","Campus routes"),OpenRoutes); FirstFocus();
@@ -192,7 +210,7 @@ namespace Altaius.Demo02.UI
         }
         void ShowWork(string work,Passage passage)
         {
-            Begin("work",E.Format("workbenchview.showwork.showwork.heading.current.marking","{work} | current marking","work",work));
+            Begin("work",E.Format("workbenchview.showwork.showwork.heading.current.marking","{work} | current marking","work",ReadingLabel(work)));
             Text("Work.Literal",E.Format("workbenchview.showwork.work.literal.heading.literal.work.v","Literal work | v{passage_reference_version}","passage_reference_version",passage.Reference.Version),passage.DisplayText);
             Text("Work.Total",E.Format("workbenchview.showwork.work.total.heading.draft.hypothesis.20","Draft hypothesis: {s_drafttotal_work} / 20","s_drafttotal_work",S.DraftTotal(work)), E.Format("workbenchview.showwork.work.total.body.evaluation.is.unverified.offline.evaluation.is","{value0} Evaluation is unverified. Offline evaluation is unavailable for arbitrary prose.","value0",((S.Mode==SessionMode.Presenter)?E.Get("workbenchview.showwork.work.total.body.value0.authored.demonstration.hypothesis.authored.demonstration.hypothesis","Authored demonstration hypothesis."):E.Get("workbenchview.showwork.work.total.body.value0.learner.hypothesis.learner.hypothesis","Learner hypothesis."))));
             foreach(var c in S.Rubric.Criteria)
@@ -208,10 +226,13 @@ namespace Altaius.Demo02.UI
         {
             var draft = Model.OpenMark(work,criterionId); var criterion = S.Rubric.Criteria.Single(c=>c.Id==criterionId);
             Begin("mark",E.Get("workbenchview.openmark.openmark.heading.assign.passage.and.mark","Assign passage and mark"));
-            Text("Mark.Link",work + " -> " + criterionId + " | " + criterion.QuestionId,
+            // The pair strip already identifies the response and criterion.
+            // Keep full authored descriptions when they add information.
+            bool shortLabel=string.Equals(criterion.Description,criterionId,StringComparison.OrdinalIgnoreCase);
+            Text("Mark.Link",ReadingLabel(work) + "  |  " + criterion.QuestionId + "  |  " + criterionId,
                 S.Notebook.Single(p=>p.Reference.SourceId==work).DisplayText);
-            Text("Mark.Criterion",E.Format("workbenchview.openmark.mark.criterion.heading.current.criterion.maximum","Current criterion | maximum {criterion_marks}","criterion_marks",criterion.Marks),criterion.Description);
-            if(MarkContextWork)MarkContextWork.BindText(E.Format("workbenchview.openmark.work.inspected.passage.heading.inspected.passage","{work} | inspected passage","work",work),S.Notebook.Single(p=>p.Reference.SourceId==work).DisplayText,1);
+            if(!shortLabel)Text("Mark.Criterion",E.Format("workbenchview.openmark.mark.criterion.heading.current.criterion.maximum","Current criterion | maximum {criterion_marks}","criterion_marks",criterion.Marks),criterion.Description);
+            if(MarkContextWork)MarkContextWork.BindText(E.Format("workbenchview.openmark.work.inspected.passage.heading.inspected.passage","{work} | inspected passage","work",ReadingLabel(work)),S.Notebook.Single(p=>p.Reference.SourceId==work).DisplayText,1);
             if(MarkContextCriterion)MarkContextCriterion.BindText(E.Format("workbenchview.openmark.criterion.questionid.criterionid.maximum.criterion.marks.heading.maximum","{criterion_questionid} | {criterionid} | maximum {criterion_marks}","criterion_questionid",criterion.QuestionId,"criterionid",criterionId,"criterion_marks",criterion.Marks),criterion.Description,1);
             Input("Mark.Marks",((((S.Mode==SessionMode.Presenter)?E.Get("workbenchview.openmark.mark.marks.label.value0.authored.numeric.mark.0.to.authored.numeric.mark.0.to","Authored numeric mark, 0 to "):E.Get("workbenchview.openmark.mark.marks.label.value0.your.numeric.mark.0.to.your.numeric.mark.0.to","Your numeric mark, 0 to ")))+(draft.Maximum)),draft.Marks,v=>draft.Marks=v);
             Input("Mark.Rationale",((S.Mode==SessionMode.Presenter)?E.Get("workbenchview.openmark.mark.rationale.label.authored.demonstration.rationale.authored.demonstration.rationale","Authored demonstration rationale"):E.Get("workbenchview.openmark.mark.rationale.label.your.rationale.your.rationale","Your rationale")),draft.Rationale,v=>draft.Rationale=v,true);
@@ -250,7 +271,7 @@ namespace Altaius.Demo02.UI
             foreach(var id in new[]{"S_A","S_B"})
             {
                 string source=id; bool admitted=S.Notebook.Any(p=>p.Reference.SourceId==id);
-                Action("Task.Attach."+id,((((d.SourceIds.Contains(id))?E.Get("workbenchview.opentask.task.attach.id.caption.value0.attached.attached","Attached: "):E.Get("workbenchview.opentask.task.attach.id.caption.value0.not.attached.not.attached","Not attached: ")))+(id)+(((admitted)?E.Get("workbenchview.opentask.task.attach.id.caption.value2.toggle.toggle"," | Toggle"):E.Get("workbenchview.opentask.task.attach.id.caption.value2.inspect.at.archive.first.inspect.at.archive.first"," | Inspect at archive first")))),()=>
+                Action("Task.Attach."+id,((((d.SourceIds.Contains(id))?E.Get("workbenchview.opentask.task.attach.id.caption.value0.attached.attached","Attached: "):E.Get("workbenchview.opentask.task.attach.id.caption.value0.not.attached.not.attached","Not attached: ")))+(ReadingLabel(id))+(((admitted)?E.Get("workbenchview.opentask.task.attach.id.caption.value2.toggle.toggle"," | Toggle"):E.Get("workbenchview.opentask.task.attach.id.caption.value2.inspect.at.archive.first.inspect.at.archive.first"," | Inspect at archive first")))),()=>
                 { if(!d.SourceIds.Add(source)) d.SourceIds.Remove(source); OpenTask(); },admitted);
             }
             Input("Task.Context",((S.Mode==SessionMode.Presenter)?E.Get("workbenchview.opentask.task.context.label.authored.demonstration.decision.context.authored.demonstration.decision.context","Authored demonstration decision context"):E.Get("workbenchview.opentask.task.context.label.decision.context.in.your.own.decision.context.in.your.own.words","Decision context, in your own words")),d.Context,v=>d.Context=v,true);
@@ -323,9 +344,9 @@ namespace Altaius.Demo02.UI
             Begin("history",E.Get("workbenchview.openhistory.openhistory.heading.current.pair.and.immutable.history","Current pair and immutable history"));
             Text("History.Current",E.Format("workbenchview.openhistory.history.current.heading.current.task.rubric","Current Task {s_task_version} / Rubric {s_rubric_version}","s_task_version",S.Task.Version,"s_rubric_version",S.Rubric.Version),E.Format("workbenchview.openhistory.history.current.body.publication.review.current.annotations.current.grounded","Publication: {s_publication}. Review: {s_reviewstatus}. Current annotations: {s_currentannotations}. Current grounded evaluations: {s_currentevaluations}.","s_publication",S.Publication,"s_reviewstatus",S.ReviewStatus,"s_currentannotations",S.CurrentAnnotations.Count,"s_currentevaluations",S.CurrentEvaluations.Count));
             foreach(var work in new[]{"W_LIST","W_COMPARE","W_PITCH"})
-                Text("History.Total."+work,E.Format("workbenchview.openhistory.history.total.work.heading.current.saved.draft.total.20","{work} | current saved draft total {s_drafttotal_work} / 20","work",work,"s_drafttotal_work",S.DraftTotal(work)),E.Get("workbenchview.openhistory.history.total.work.body.your.marking.hypothesis.a.full.total","Your marking hypothesis. A full total does not establish evaluation or publication approval."));
+                Text("History.Total."+work,E.Format("workbenchview.openhistory.history.total.work.heading.current.saved.draft.total.20","{work} | current saved draft total {s_drafttotal_work} / 20","work",ReadingLabel(work),"s_drafttotal_work",S.DraftTotal(work)),E.Get("workbenchview.openhistory.history.total.work.body.your.marking.hypothesis.a.full.total","Your marking hypothesis. A full total does not establish evaluation or publication approval."));
             foreach(var a in S.AnnotationHistory.Reverse())
-                Text("History.Annotation."+a.Id,((((S.CurrentAnnotations.Any(x=>x.Id==a.Id))?E.Get("workbenchview.openhistory.history.annotation.a.id.heading.value0.current.hypothesis.current.hypothesis","Current hypothesis"):E.Get("workbenchview.openhistory.history.annotation.a.id.heading.value0.historical.annotation.historical.annotation","Historical annotation")))+(" | ")+(a.Content.SpecimenId)+(" / ")+(a.Content.CriterionId)),
+                Text("History.Annotation."+a.Id,((((S.CurrentAnnotations.Any(x=>x.Id==a.Id))?E.Get("workbenchview.openhistory.history.annotation.a.id.heading.value0.current.hypothesis.current.hypothesis","Current hypothesis"):E.Get("workbenchview.openhistory.history.annotation.a.id.heading.value0.historical.annotation.historical.annotation","Historical annotation")))+(" | ")+(ReadingLabel(a.Content.SpecimenId))+(" / ")+(a.Content.CriterionId)),
                     E.Format("workbenchview.openhistory.history.annotation.a.id.body.task.rubric.revision.mark","Task {a_pair_taskversion} / Rubric {a_pair_rubricversion} | revision {a_revision} | mark {a_content_marks}\n{a_content_rationale}","a_pair_taskversion",a.Pair.TaskVersion,"a_pair_rubricversion",a.Pair.RubricVersion,"a_revision",a.Revision,"a_content_marks",a.Content.Marks,"a_content_rationale",a.Content.Rationale));
             foreach(var t in S.TaskHistory.Reverse())
                 Text("History.Task."+t.Version,E.Format("workbenchview.openhistory.history.task.t.version.heading.task","Task {t_version}{value2}","t_version",t.Version,"value2",((t.Version==S.Task.Version)?E.Get("workbenchview.openhistory.history.task.t.version.heading.value2.current.current"," | Current"):E.Get("workbenchview.openhistory.history.task.t.version.heading.value2.historical.historical"," | Historical"))),
@@ -383,32 +404,50 @@ namespace Altaius.Demo02.UI
             bool overlay=Gameplay&&Gameplay.Workspace is PresentationView presentation&&presentation.Overlay&&presentation.Overlay.activeSelf;
             HudHeader.gameObject.SetActive(!overlay&&(!large || !IsOpen));
             HudHeader.anchorMin=HudHeader.anchorMax=HudHeader.pivot=new Vector2(0,1);
-            HudHeader.anchoredPosition=new Vector2(14,-12);HudHeader.sizeDelta=large?new Vector2(420,82):(Style?Style.SessionSize:new Vector2(282,46));
+            HudHeader.anchoredPosition=new Vector2(14,-12);HudHeader.sizeDelta=large?new Vector2(420,82):(Style?Style.SessionSize:new Vector2(204,54));
             HudTitle.fontSize=Mathf.RoundToInt((Style?Style.HeadingFont-4:16)*scale);HudStatus.fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);
-            Place(HudTitle.rectTransform,10,4,large?400:262,large?34:22);
-            Place(HudStatus.rectTransform,10,large?40:26,large?400:262,large?34:16);
+            HudTitle.color=new Color(1,.805f,.435f);HudTitle.alignment=TextAnchor.MiddleLeft;
+            HudStatus.color=new Color(.923f,.958f,.98f);HudStatus.alignment=TextAnchor.MiddleLeft;
+            Place(HudTitle.rectTransform,16,large?5:6,large?390:178,large?34:22);
+            Place(HudStatus.rectTransform,16,large?40:27,large?390:180,large?34:19);
             var buttons=new[]{RoutesButton,NotebookButton,HistoryButton,TextSizeButton,PauseButton};
             var widths=new[]{64f,84f,70f,88f,60f};float total=widths.Sum()*scale+24;
             float x=canvasWidth-total-28,y=0;
             if(large&&x<440){x=0;y=94;}
             for(int i=0;i<buttons.Length;i++)if(buttons[i])
             {float width=widths[i]*scale;var label=buttons[i].GetComponentInChildren<Text>();label.fontSize=Mathf.RoundToInt((Style?Style.ControlFont:13)*scale);label.rectTransform.offsetMin=new Vector2(4,0);label.rectTransform.offsetMax=new Vector2(-4,0);Place((RectTransform)buttons[i].transform,x,y,width,(Style?Style.ControlHeight:32)*scale);x+=width+6;}
-            LeenaDock.sizeDelta=large?new Vector2(330,100):(Style?Style.LeenaSize:new Vector2(200,62));
+            LeenaDock.anchoredPosition=new Vector2(large?60:47,18);
+            LeenaDock.sizeDelta=large?new Vector2(315,100):new Vector2(174,62);
             LeenaIdentity.fontSize=Mathf.RoundToInt((Style?Style.BodyFont:14)*scale);LeenaStatus.fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);
-            Place(LeenaIdentity.rectTransform,large?84:60,8,large?238:132,22*scale);
-            Place(LeenaStatus.rectTransform,large?84:60,large?48:32,large?238:132,large?44:24);
+            Place(LeenaIdentity.rectTransform,large?64:46,8,large?243:126,22*scale);
+            Place(LeenaStatus.rectTransform,large?64:46,large?48:29,large?243:126,large?44:22);
             var leena=LeenaDock.GetComponent<LeenaHudProjection>();
-            if(leena){if(leena.Portrait)Place(leena.Portrait.rectTransform,6,6,large?70:48,large?86:50);if(leena.CanonicalFallback)Place(leena.CanonicalFallback.rectTransform,6,6,large?70:48,large?86:50);}
+            if(leena){if(leena.Portrait)
+                {
+                    LeenaHudProjection.FramePortrait(leena.Portrait,0,large?43:23,large?131:104);
+                }
+                if(leena.CanonicalFallback)Place(leena.CanonicalFallback.rectTransform,6,6,large?70:48,large?86:50);}
             WorldHelp.gameObject.SetActive(!IsOpen&&!overlay&&(!Gameplay||!Gameplay.PresenterOwnsInput));
-            WorldHelp.anchorMin=WorldHelp.anchorMax=new Vector2(.5f,0);WorldHelp.pivot=new Vector2(.5f,0);WorldHelp.anchoredPosition=new Vector2(0,12);WorldHelp.sizeDelta=new Vector2(large?460:430,large?74:32);
+            WorldHelp.anchorMin=WorldHelp.anchorMax=new Vector2(.5f,0);WorldHelp.pivot=new Vector2(.5f,0);WorldHelp.anchoredPosition=new Vector2(0,12);WorldHelp.sizeDelta=new Vector2(large?490:408,large?74:36);
+            if(Gameplay&&Gameplay.WorldPrompt)Gameplay.WorldPrompt.alignment=TextAnchor.MiddleCenter;
             if(Gameplay&&Gameplay.WorldPrompt)Gameplay.WorldPrompt.fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);
             var wr=(RectTransform)Window.transform;wr.anchorMin=wr.anchorMax=wr.pivot=new Vector2(1,1);
-            wr.anchoredPosition=new Vector2(-14,large?-12:-64);wr.sizeDelta=new Vector2(large?canvasWidth-28:(Style?Style.WorkspaceWidth:450),large?((RectTransform)HudHeader.parent).rect.height-126:Mathf.Min(ViewId=="task"||ViewId=="rubric"||ViewId=="mark"||ViewId=="preview"?(Style?Style.PanelHeight:500):390,((RectTransform)HudHeader.parent).rect.height-150));
+            bool archiveReading=station!=null && station.Kind==StationKind.Archive && (ViewId=="sources" || ViewId=="passage");
+            bool editor=ViewId=="task" || ViewId=="rubric" || ViewId=="mark" || ViewId=="preview";
+            float widthLimit=Style?Style.WorkspaceWidth:450;
+            float panelWidth=archiveReading?Mathf.Min(373,widthLimit):widthLimit;
+            float panelHeight=editor?(Style?Style.PanelHeight:500):390;
+            if(ViewId=="passage"&&!showProvenance)panelHeight=archiveReading?360:315;
+            // End the first page in the space between the fourth and fifth actions.
+            if(ViewId=="sources")panelHeight=archiveReading?342:412;
+            float canvasHeight=((RectTransform)HudHeader.parent).rect.height;
+            wr.anchoredPosition=new Vector2(-14,large?-12:-64);
+            wr.sizeDelta=large?new Vector2(canvasWidth-28,canvasHeight-126):new Vector2(panelWidth,Mathf.Min(panelHeight,canvasHeight-150));
             Heading.fontSize=Mathf.RoundToInt((Style?Style.HeadingFont:20)*scale);PairLabel.fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);Message.fontSize=Mathf.RoundToInt((Style?Style.SecondaryFont:12)*scale);
             Heading.rectTransform.offsetMin=new Vector2(12,large?-58:-34);Heading.rectTransform.offsetMax=new Vector2(large?-90:-50,-6);
             PairLabel.rectTransform.offsetMin=new Vector2(12,large?-94:-54);PairLabel.rectTransform.offsetMax=new Vector2(-12,large?-60:-36);
             var closeRect=(RectTransform)Close.transform;closeRect.sizeDelta=new Vector2(32*scale,30*scale);Close.GetComponentInChildren<Text>().fontSize=Mathf.RoundToInt((Style?Style.BodyFont:14)*scale);var closeText=Close.GetComponentInChildren<Text>();closeText.alignment=TextAnchor.MiddleCenter;closeText.rectTransform.offsetMin=Vector2.zero;closeText.rectTransform.offsetMax=Vector2.zero;
-            var scrollRect=(RectTransform)Scroll.transform;scrollRect.offsetMin=new Vector2(12,large?154:92);scrollRect.offsetMax=new Vector2(-12,large?-100:-60);
+            var scrollRect=(RectTransform)Scroll.transform;scrollRect.offsetMin=new Vector2(12,large?154:ViewId=="sources"&&string.IsNullOrEmpty(Message.text)?62:92);scrollRect.offsetMax=new Vector2(-12,large?-100:-60);
             Message.rectTransform.offsetMin=new Vector2(12,large?76:48);Message.rectTransform.offsetMax=new Vector2(-12,large?148:86);
             var first=(RectTransform)Primary.transform;var second=(RectTransform)Secondary.transform;
             first.offsetMin=new Vector2(12,10);first.offsetMax=new Vector2(-4,large?70:42);second.offsetMin=new Vector2(4,10);second.offsetMax=new Vector2(-12,large?70:42);
@@ -417,7 +456,7 @@ namespace Altaius.Demo02.UI
             // Literal work and criterion are the first scroll rows. One context action
             // returns to those rows instead of covering the actor with a second panel.
             if(MarkContextPanel)MarkContextPanel.SetActive(false);
-            if(MarkContextButton){MarkContextButton.gameObject.SetActive(ViewId=="mark"&&IsOpen);var r=(RectTransform)MarkContextButton.transform;r.anchorMin=r.anchorMax=r.pivot=Vector2.zero;r.anchoredPosition=new Vector2(large?358:226,18);r.sizeDelta=new Vector2(128*scale,32*scale);MarkContextButton.GetComponentInChildren<Text>().text=E.Get("workbenchview.applyinterfacescale.assign.text.read.context","Read context");MarkContextButton.GetComponentInChildren<Text>().fontSize=Mathf.RoundToInt((Style?Style.ControlFont:13)*scale);}
+            if(MarkContextButton){MarkContextButton.gameObject.SetActive(ViewId=="mark"&&IsOpen);var r=(RectTransform)MarkContextButton.transform;r.anchorMin=r.anchorMax=r.pivot=Vector2.zero;r.anchoredPosition=new Vector2(large?388:234,18);r.sizeDelta=new Vector2(128*scale,32*scale);MarkContextButton.GetComponentInChildren<Text>().text=E.Get("workbenchview.applyinterfacescale.assign.text.read.context","Read context");MarkContextButton.GetComponentInChildren<Text>().fontSize=Mathf.RoundToInt((Style?Style.ControlFont:13)*scale);}
             foreach(var row in Rows.GetComponentsInChildren<NativeRow>(true))row.ApplyScale(scale);
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)Rows.transform);
         }

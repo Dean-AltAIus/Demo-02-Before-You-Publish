@@ -6,6 +6,14 @@ The setup handoff is complete. On 25 October 2026 Dean reported that Unity MCP a
 
 Read Docs/AI/UnityProjectContext.md and the ignored LocalOnly/ReferenceReview.md on continuation. Revalidate the actual Git branch, editor process and reference hashes. Source summaries are navigation aids; reopen the exact source and item recipe before implementation.
 
+## Mandatory visual acceptance for Demo 02
+
+Apply Dean's reference quality rule immediately. Use his original campus title and module lead office images for direct comparisons with matching live Unity views. The cinematic example defines craftsmanship while the university setting and armless Leena retain their identity. Compare the whole frame and every visible element independently of previous versions or scores. Prove the representative views in motion before repeating a treatment across the campus. Find and correct gaps proactively across every destination, including interactions and the walkthrough. Keep visual sign-off open until fresh independent comparisons demonstrate comparable finish. Preserve all gameplay, scope and build limits.
+
+## Living title scene
+
+Keep the Demo 02 courtyard visibly alive behind the start menu through restrained, asynchronous activity. Use the existing live 3D campus and preserve framing, armless Leena, immediate menu controls and the offline simulation state. Verify the scene in motion during the opening, an extended idle, return to title and entry into play. Check reduced motion and performance. A still view or movement limited to the interface is insufficient.
+
 ## Dean's requirements
 
 - Work on dev and preserve unrelated work. Never trigger a GitHub-hosted build. Before any push inspect applicable Actions triggers, including remote/default-branch workflows. Do not manually dispatch build workflows.

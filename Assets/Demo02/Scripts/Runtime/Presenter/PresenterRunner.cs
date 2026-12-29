@@ -45,6 +45,7 @@ namespace Altaius.Demo02.Presenter
             UI.EnterPresenterSession();AttemptId=S.AttemptId;scope=new PresenterScenarioScope(AttemptId,frozen);Game.PresenterOwnsInput=true;Game.DriveMovement(Vector2.zero);lease=new PresenterInputLease(UI);Active=true;lastPosition=Game.Motor.transform.position;
             if(Dock){Dock.SetActive(true);Dock.transform.SetAsLastSibling();}Checkpoint();RefreshDock();
         }
+        CampusContactDirector contacts;
         void Update()=>Tick(Time.unscaledDeltaTime);
         float dockScale=-1,dockCanvasWidth=-1;
         void LateUpdate(){if(!Active||!UI||!UI.Workbench)return;if(Mathf.Abs(dockScale-UI.Workbench.TextScale)>.01f||Mathf.Abs(dockCanvasWidth-((RectTransform)UI.Workbench.HudHeader.parent).rect.width)>1)RefreshDock();UI.Workbench.WorldHelp.gameObject.SetActive(false);UI.TalkLauncher.gameObject.SetActive(false);}
@@ -62,6 +63,13 @@ namespace Altaius.Demo02.Presenter
                 PresentedSeconds+=Mathf.Max(0,deltaTime);var step=CurrentStep;if(step==null){Completed=true;Game.DriveMovement(Vector2.zero);RefreshDock();return;}
                 if(step.TaskVersion>0&&S.Task.Version!=step.TaskVersion||step.RubricVersion>0&&S.Rubric.Version!=step.RubricVersion)throw new InvalidOperationException(E.Get("presenterrunner.tick.tick.message.the.presenter.step.s.required.version","The presenter step's required version guard changed."));
                 float dt=Mathf.Max(0,deltaTime)*Mathf.Max(.1f,frozen.Pace);
+                // Finish queued gestures before closing the desk and releasing its station.
+                if(!entered&&!direct&&step.Kind==PresenterStepKind.MoveStation&&Game.ActiveStation)
+                {
+                    if(!contacts)contacts=UnityEngine.Object.FindFirstObjectByType<CampusContactDirector>();
+                    if(contacts&&contacts.isActiveAndEnabled&&(contacts.Busy||contacts.QueuedCount>0))
+                    {Game.DriveMovement(Vector2.zero);return;}
+                }
                 if(!entered){entered=true;Enter(step);Checkpoint();lease?.Apply();}
                 elapsed+=dt;
                 if(step.Kind==PresenterStepKind.TypePresentation||step.Kind==PresenterStepKind.TypeWorkbench)Type(step,dt);
@@ -158,11 +166,57 @@ namespace Altaius.Demo02.Presenter
             UI.Host.RestoreState(original);Game.Motor.GoTo(originalPosition,originalFacing);Game.CameraRig.Yaw=yaw;Game.CameraRig.Pitch=pitch;Game.CameraRig.ReducedMotion=originalMotion;Game.CameraRig.SnapFollow();UI.RestorePresenterWorkspace(bookmark);if(Dock)Dock.SetActive(false);if(Commentary){Commentary.gameObject.SetActive(false);var backing=Commentary.GetComponent<PresenterCaptionBacking>();if(backing&&backing.Backing)backing.Backing.SetActive(false);}
             if(frozen){if(Application.isPlaying)Destroy(frozen);else DestroyImmediate(frozen);}frozen=null;scope=null;ResetStep();
         }
+        string PhaseLabel()
+        {
+            string id=CurrentStep?.Id;
+            const string prefix="D02.presenter.";
+            if(string.IsNullOrEmpty(id)||!id.StartsWith(prefix,StringComparison.Ordinal)||!int.TryParse(id.Substring(prefix.Length),out int n))return CurrentStep?.Label??"";
+            if(n<1)return E.Get("tour.phase.1","Explore the campus");
+            if(n<5)return E.Get("tour.phase.5","Ask a colleague about the assignment");
+            if(n<10)return E.Get("tour.phase.10","Read the learning outcomes in the studio");
+            if(n<14)return E.Get("tour.phase.14","Check what the questions ask students to do");
+            if(n<18)return E.Get("tour.phase.18","Compare the marking criteria with the questions");
+            if(n<21)return E.Get("tour.phase.21","Check the entrance counts in the archive");
+            if(n<23)return E.Get("tour.phase.23","Read the supplier brochure");
+            if(n<29)return E.Get("tour.phase.29","Test the first criterion on a sample answer");
+            if(n<36)return E.Get("tour.phase.36","Check how a list earns full marks");
+            if(n<40)return E.Get("tour.phase.40","Compare two different student answers");
+            if(n<45)return E.Get("tour.phase.45","Rewrite the first question in the studio");
+            if(n<48)return E.Get("tour.phase.48","Revise the second question and its marks");
+            if(n<51)return E.Get("tour.phase.51","Attach both sources and explain the decision");
+            if(n<58)return E.Get("tour.phase.58","Check the revised task before saving");
+            if(n<61)return E.Get("tour.phase.61","Add two marking criteria");
+            if(n<66)return E.Get("tour.phase.66","Set marks for explaining the sources");
+            if(n<71)return E.Get("tour.phase.71","Define what a good comparison needs");
+            if(n<76)return E.Get("tour.phase.76","Require evidence from the extracts");
+            if(n<81)return E.Get("tour.phase.81","Give credit for recognising limits");
+            if(n<88)return E.Get("tour.phase.88","Check the marks add up to twenty");
+            if(n<100)return E.Get("tour.phase.100","Read the revised task and rubric together");
+            if(n<112)return E.Get("tour.phase.112","Try the revised rubric on a comparison");
+            if(n<122)return E.Get("tour.phase.122","Check the evidence and its limits");
+            if(n<134)return E.Get("tour.phase.134","Try the same criteria on a sales pitch");
+            if(n<144)return E.Get("tour.phase.144","Check which claims the evidence supports");
+            if(n<151)return E.Get("tour.phase.151","Review the feedback on the comparison");
+            if(n<158)return E.Get("tour.phase.158","Review the feedback on the pitch");
+            if(n<165)return E.Get("tour.phase.165","Ask the module lead to review both documents");
+            if(n<168)return E.Get("tour.phase.168","Arrange a review time");
+            if(n<170)return E.Get("tour.phase.170","Check exactly which versions were approved");
+            if(n<177)return E.Get("tour.phase.177","Change a criterion after the review");
+            if(n<181)return E.Get("tour.phase.181","Check whether the approval still applies");
+            if(n<183)return E.Get("tour.phase.183","Review what happened and why");
+            return CurrentStep.Label;
+        }
         void RefreshDock()
         {
-            LayoutDock();string label=((Completed)?E.Get("presenterrunner.refreshdock.assign.string.label.complete.return.to.your.practice.complete.return.to.your.practice","Complete. Return to your practice."):((Paused)?E.Get("presenterrunner.refreshdock.assign.string.label.paused.draft.and.step.retained.paused.draft.and.step.retained.paused.draft.and.step.retained","Paused. Draft and step retained."):((CurrentStep?.Label != null)?CurrentStep?.Label:E.Get("presenter.starting","Starting"))));if(label.Length>39)label=label.Substring(0,36)+"...";
-            if(Status)Status.text=E.Format("presenterrunner.refreshdock.assign.status.text.synthetic.authored.offline.no.learner.evidence","SYNTHETIC / AUTHORED / OFFLINE\n{label}\n{value3}No learner evidence","label",label,"value3",((Paused||Completed)?E.Format("presenterrunner.refreshdock.assign.status.text.value3.s.m.s.m","{presentedseconds_0_0}s | {travelledmetres_0_0}m | ","presentedseconds_0_0",PresentedSeconds.ToString("0.0"),"travelledmetres_0_0",TravelledMetres.ToString("0.0")):""));
-            if(Status&&UI.Workbench.TextScale>1)Status.text=((Paused)?E.Get("presenterrunner.refreshdock.assign.status.text.authored.offline.paused.draft.retained.authored.offline.paused.draft.retained.no","AUTHORED / OFFLINE\nPaused. Draft retained.\nNo learner evidence"):E.Get("presenterrunner.refreshdock.assign.status.text.authored.offline.no.evidence.authored.offline.no.evidence","AUTHORED / OFFLINE | no evidence"));
+            LayoutDock();
+            if(Status)
+            {
+                string caption=Completed?E.Get("walkthrough.complete","Walkthrough complete"):
+                    Paused?E.Get("walkthrough.paused","Walkthrough paused"):PhaseLabel();
+                string disclosure=E.Get("walkthrough.disclosure","Offline example. This does not count as your attempt.");
+                Status.text=UI.Workbench.TextScale>1?E.Get("walkthrough.short","Offline example | Not your attempt"):
+                    E.Get("walkthrough.label","Walkthrough")+"   /   "+caption+"\n"+disclosure;
+            }
             if(PauseButton)PauseButton.GetComponentInChildren<Text>().text=((Paused)?E.Get("presenterrunner.refreshdock.assign.text.resume.resume","Resume"):E.Get("presenter.pause","Pause"));
             if(Commentary){bool shown=showCommentary&&!string.IsNullOrEmpty(CurrentStep?.BuyerCommentary)&&typingField==null&&!UI.IsOpen;Commentary.gameObject.SetActive(shown);var backing=Commentary.GetComponent<PresenterCaptionBacking>();if(backing&&backing.Backing)backing.Backing.SetActive(shown);Commentary.text=E.Format("presenterrunner.refreshdock.assign.commentary.text.buyer.commentary","Buyer commentary\n{currentstep_buyercommentary}","currentstep_buyercommentary",CurrentStep?.BuyerCommentary);}
         }
@@ -172,10 +226,13 @@ namespace Altaius.Demo02.Presenter
             dockScale=scale;dockCanvasWidth=((RectTransform)UI.Workbench.HudHeader.parent).rect.width;float left=Mathf.Max(large?.56f:.30f,(UI.Workbench.LeenaDock.anchoredPosition.x+UI.Workbench.LeenaDock.rect.width+16)/dockCanvasWidth);
             if(Commentary){Commentary.fontSize=Mathf.RoundToInt(13*scale);Commentary.horizontalOverflow=HorizontalWrapMode.Wrap;Commentary.verticalOverflow=VerticalWrapMode.Overflow;var caption=Commentary.rectTransform;caption.anchorMin=caption.anchorMax=caption.pivot=new Vector2(0,1);caption.anchoredPosition=new Vector2(24,large?-182:-76);caption.sizeDelta=new Vector2(large?Mathf.Min(570,dockCanvasWidth-48):310,0);caption.sizeDelta=new Vector2(caption.sizeDelta.x,Mathf.Max(48,Commentary.preferredHeight+8));Commentary.GetComponent<PresenterCaptionBacking>()?.Fit();}
             var controls=new[]{PauseButton,CancelButton,ResetButton,ExitButton,CommentaryButton};
-            rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(1,0);rect.anchoredPosition=new Vector2(-14,12);rect.sizeDelta=new Vector2(large?Mathf.Min(640,dockCanvasWidth-370):550,large?128+64*scale:96);
+            rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(1,0);rect.anchoredPosition=new Vector2(-14,12);rect.sizeDelta=new Vector2(large?Mathf.Min(640,dockCanvasWidth-370):452,large?128+64*scale:91);
             float width=rect.rect.width-20;Place(Status.rectTransform,10,6,width,large?96:42);Status.fontSize=Mathf.RoundToInt(12*scale);
-            var widths=new[]{62f,64,62,52,116};float cursor=10;
-            for(int i=0;i<controls.Length;i++)if(controls[i]){controls[i].gameObject.SetActive(true);var text=controls[i].GetComponentInChildren<Text>(true);text.fontSize=Mathf.RoundToInt(12*scale);text.rectTransform.offsetMin=new Vector2(3,0);text.rectTransform.offsetMax=new Vector2(-3,0);float bw=large?(width-12)/3:widths[i];float x=large?10+(i%3)*(bw+6):cursor;float y=large?108+(i/3)*(32*scale+6):54;Place((RectTransform)controls[i].transform,x,y,bw,32*scale);cursor+=bw+6;}
+            CancelButton.GetComponentInChildren<Text>().text=E.Get("walkthrough.return","My practice");
+            ExitButton.GetComponentInChildren<Text>().text=E.Get("walkthrough.menu","Main menu");
+            CommentaryButton.GetComponentInChildren<Text>().text=E.Get("walkthrough.captions","Captions");
+            var widths=new[]{68f,94,74,88,84};float cursor=10;
+            for(int i=0;i<controls.Length;i++)if(controls[i]){controls[i].gameObject.SetActive(true);var text=controls[i].GetComponentInChildren<Text>(true);text.fontSize=Mathf.RoundToInt(12*scale);text.rectTransform.offsetMin=new Vector2(3,0);text.rectTransform.offsetMax=new Vector2(-3,0);float bw=large?(width-12)/3:widths[i];float x=large?10+(i%3)*(bw+6):cursor;float y=large?108+(i/3)*(32*scale+6):49;Place((RectTransform)controls[i].transform,x,y,bw,32*scale);cursor+=bw+6;}
             if(!panel)UI.Workbench.WorldHelp.gameObject.SetActive(false);
             if(PauseButton)PauseButton.GetComponentInChildren<Text>().color=new Color(1,.97f,.87f);
         }

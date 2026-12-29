@@ -18,6 +18,7 @@ namespace Altaius.Demo02.UI
         public Transform ColleagueConversationCamera,StudioSourceCamera;
         [Range(35,75)]public float ReviewFieldOfView=55;
         public string PacketOwner {get;private set;}="Desk";
+        public float LeadProgress {get;private set;}
         public string LeadPhase {get;private set;}="SeatedIdle";
         public string ColleaguePhase {get;private set;}="Idle";
         public Guid PresentedRequest {get;private set;}
@@ -72,7 +73,7 @@ namespace Altaius.Demo02.UI
             if(UI.PhysicalConversationVisible)desired=UI.ConversationRole==ActorRole.Colleague?ColleagueConversationCamera:ReviewCamera;
             else if(!UI.Overlay.activeSelf&&work.IsOpen&&work.TextScale<1.5f&&work.ViewId=="passage"&&UI.Gameplay.ActiveStation&&UI.Gameplay.ActiveStation.Kind==StationKind.Studio)desired=StudioSourceCamera;
             if(desired!=ownedView){ReleaseView();if(desired){ownedView=desired;priorView=camera.ContactView;priorInspection=camera.InspectionTarget;priorFraming=camera.ContactFraming;priorX=camera.ContactScreenX;priorY=camera.ContactScreenY;priorFov=camera.ContactFieldOfView;enteredInspection=!camera.Inspecting;if(enteredInspection)camera.EnterInspection(desired);}}
-            if(desired){if(camera.ContactView&&camera.ContactView!=desired)priorView=camera.ContactView;camera.ContactView=desired;camera.ContactFraming=true;camera.ContactScreenX=.20f;camera.ContactScreenY=.5f;camera.ContactFieldOfView=55;}
+            if(desired){if(camera.ContactView&&camera.ContactView!=desired)priorView=camera.ContactView;camera.ContactView=desired;camera.ContactFraming=true;camera.ContactScreenX=desired==StudioSourceCamera?.25f:.20f;camera.ContactScreenY=.5f;camera.ContactFieldOfView=55;}
         }
         void ReleaseView()
         {
@@ -113,7 +114,7 @@ namespace Altaius.Demo02.UI
             leadTalkTime=Mathf.Max(0,leadTalkTime-dt);if(Reduced)leadTalkTime=0;
         }
         void SampleLead(NpcTake take,float t)
-        {LeadPhase=take.Id;SampleActor(Lead,take,t);ApplyPacket(take.Sample(t));PacketOwner=take.Id=="PickupPacket"?(t<.6f?"Desk":"Module lead"):take.Id=="PlaceOpen"?(t>=take.Clip.length?"Desk":"Module lead"):take.Id=="ReadPacket"||take.Id=="ReturnPacket"&&t<take.Clip.length?"Module lead":"Desk";}
+        {LeadPhase=take.Id;LeadProgress=Mathf.Clamp01(t/take.Clip.length);SampleActor(Lead,take,t);ApplyPacket(take.Sample(t));PacketOwner=take.Id=="PickupPacket"?(t<.6f?"Desk":"Module lead"):take.Id=="PlaceOpen"?(t>=take.Clip.length?"Desk":"Module lead"):take.Id=="ReadPacket"||take.Id=="ReturnPacket"&&t<take.Clip.length?"Module lead":"Desk";}
         static void SampleActor(Animator actor,NpcTake take,float t)
         {if(!actor||take?.Clip==null)return;actor.speed=0;actor.applyRootMotion=false;float seconds=take.Clip.isLooping?Mathf.Repeat(t,take.Clip.length):Mathf.Min(t,take.Clip.length);actor.Play(take.Id,0,seconds/take.Clip.length);actor.Update(0);}
         void ApplyPacket(PacketPoseKey key)

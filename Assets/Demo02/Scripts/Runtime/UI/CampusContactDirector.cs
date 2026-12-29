@@ -19,6 +19,33 @@ namespace Altaius.Demo02.UI
         public string VisiblePhase {get;private set;}="Idle";
         public string LastProblem {get;private set;}
         public string ActiveBinding=>active?.Binding.Id;
+        // Phase in the source take, including a reversed page turn.
+        internal bool ReadFolio(out bool closing,out Vector3 edge,out float progress,out float blend)
+        {
+            edge=default;closing=false;progress=blend=0;
+            if(active==null)return false;
+            var motion=active.Motion;
+            closing=motion.Id=="FolioClose";
+            if(!closing && motion.Id!="FolioOpen" && motion.Id!="PageTurn")return false;
+            if(VisiblePhase=="Contact")
+            {
+                progress=Mathf.Clamp01(elapsed/motion.Duration);
+                blend=1;
+            }
+            else if(VisiblePhase=="Approach")
+                blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.86f,elapsed/EntryClip.length));
+            else if(VisiblePhase=="Recovery")
+            {
+                progress=1;
+                blend=Mathf.SmoothStep(1,0,Mathf.InverseLerp(.12f,.88f,elapsed/ExitClip.length));
+            }
+            if(active.Reverse)progress=1-progress;
+            if(blend<=0 || !active.Binding.Prop)return false;
+            var point=motion.Id=="PageTurn"?new Vector3(.102f,0,-.074f):
+                new Vector3(-.228f,-.078f,0);
+            edge=active.Binding.Prop.TransformPoint(point);
+            return true;
+        }
         public bool Busy=>active!=null;
         public int QueuedCount=>queue.Count;
         public int Completed {get;private set;}
@@ -46,9 +73,27 @@ namespace Altaius.Demo02.UI
         {
             if(!Gameplay||!Workbench||!Learner||!Library||!Gameplay.SessionHost||Gameplay.SessionHost.Session==null)return;
             Observe();
-            Gameplay.CameraRig.ContactFraming=Workbench.IsOpen&&Gameplay.CameraRig.ContactView;
+            var view=Gameplay.CameraRig;
+            var station=Gameplay.ActiveStation;
+            bool studio=station && station.Kind==StationKind.Studio;
+            bool experiment=station && station.Kind==StationKind.Experiment;
+            bool desk=(studio || experiment) && view.Inspecting && Workbench.IsOpen && !UI.Overlay.activeSelf;
+            if(desk && !view.ContactView && station.InspectionCamera)
+            {
+                // Crossing through the professor and shelves creates severe
+                // perspective distortion. Cut once on entry to the desk.
+                view.ContactView=station.InspectionCamera;
+                view.transform.SetPositionAndRotation(view.ContactView.position,view.ContactView.rotation);
+            }
+            view.ContactFraming=Workbench.IsOpen && view.ContactView;
             bool marking=Workbench.IsOpen&&Workbench.ViewId=="mark"&&Workbench.TextScale<=1;
             Gameplay.CameraRig.ContactScreenX=marking?.20f:.15f;Gameplay.CameraRig.ContactScreenY=marking?.30f:.5f;Gameplay.CameraRig.ContactFieldOfView=marking?55:72;
+            if(desk && (studio || view.ContactView==station.InspectionCamera))
+            {
+                view.ContactScreenX=studio?.25f:.29f;
+                view.ContactScreenY=.5f;
+                view.ContactFieldOfView=studio?55:59;
+            }
             if(Paused){if(active!=null)Learner.speed=0;return;}
             if(active==null){if(queue.Count>0)StartNext();return;}
             if(Reduced){ApplyMain(active.Reverse?0:active.Motion.Duration);Complete();return;}
@@ -196,7 +241,8 @@ namespace Altaius.Demo02.UI
             if(!Gameplay.ActiveStation||Gameplay.ActiveStation.DistanceTo(active.Binding.Stance.position)>Gameplay.ActiveStation.InteractionRange)
             {LastProblem="Contact stance is outside the active station range: "+active.Binding.Id;Cancelled++;Release();return;}
             Gameplay.SetContactInput(true);Learner.speed=1;Learner.Play(IdleState,0,0);VisiblePhase="Travel";
-            if(active.Binding.CameraPose)Gameplay.CameraRig.ContactView=active.Binding.CameraPose;
+            if(active.Binding.CameraPose && (!Gameplay.ActiveStation || Gameplay.ActiveStation.Kind!=StationKind.Studio))
+                Gameplay.CameraRig.ContactView=active.Binding.CameraPose;
             if(active.Binding.Id.EndsWith("Page")&&active.Binding.Prop)active.Binding.Prop.gameObject.SetActive(true);
         }
         AnimationClip EntryClip=>active.Reverse?active.Motion.Recovery:active.Motion.Approach;
@@ -246,7 +292,29 @@ namespace Altaius.Demo02.UI
             if(Learner){Learner.speed=1;if(Learner.isActiveAndEnabled){Learner.Play(IdleState,0,0);Learner.Update(0);}}
             if(requestId!=Guid.Empty)PacketPresentationSettled?.Invoke(requestId,completed);
         }
-        void DirectRouteHandback(){RestoreActionStart();ImmediateHandback(false);}
+        void DirectRouteHandback()
+        {
+            ImmediateHandback(false);
+            // A direct route cuts away from the desk. Leave its covers and
+            // pages in their saved poses before the next source list opens.
+            // Work annotations, loose sheets and assessment state are separate.
+            if(lastFolio==null)return;
+            lastFolio=null;
+            foreach(var binding in Bindings??Array.Empty<ContactBinding>())
+            {
+                switch(binding.Id)
+                {
+                    case "TaskOpen": case "TaskClose": case "TaskPage":
+                    case "RubricOpen": case "RubricClose": case "RubricPage":
+                        endStates.Remove(binding.Id);
+                        if(binding.Prop && initial.TryGetValue(binding.Prop,out var rest))
+                            binding.Prop.SetPositionAndRotation(rest.Position,rest.Rotation);
+                        break;
+                }
+            }
+            SetLeafVisible("Task",false);
+            SetLeafVisible("Rubric",false);
+        }
         void ImmediateHandback(bool reset)
         {
             ClearQueued();if(active!=null)RestoreActionStart();Release();

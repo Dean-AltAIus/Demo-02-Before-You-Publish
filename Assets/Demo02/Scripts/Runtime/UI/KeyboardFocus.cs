@@ -47,8 +47,10 @@ namespace Altaius.Demo02.UI
             if (selected != last)
             {
                 RestoreOutline();last=selected;
-                if(selected && selected.TryGetComponent<Outline>(out var outline))
-                {focusOutline=outline;previousDistance=outline.effectDistance;previousColor=outline.effectColor;outline.effectDistance=new Vector2(3,-3);outline.effectColor=new Color(.05f,.22f,.6f);}
+                // The sculpted frame already draws a focus ring following its contour.
+                if(selected && selected.TryGetComponent<Outline>(out var outline) &&
+                    !(selected.TryGetComponent<Selectable>(out var target) && target.targetGraphic is NativeFrame))
+                {focusOutline=outline;previousDistance=outline.effectDistance;previousColor=outline.effectColor;outline.effectDistance=new Vector2(1.5f,-1.5f);outline.effectColor=new Color(.98f,.68f,.19f);}
                 EnsureVisible(selected);
             }
         }

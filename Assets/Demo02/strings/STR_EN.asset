@@ -13,6 +13,22 @@ MonoBehaviour:
   m_Name: STR_EN
   m_EditorClassIdentifier: 
   Entries:
+  - Key: campus.source.a
+    English: Source A | Entrance counts
+  - Key: campus.source.b
+    English: Source B | Supplier brochure
+  - Key: campus.sample.one
+    English: Response 1
+  - Key: campus.sample.two
+    English: Response 2
+  - Key: campus.sample.three
+    English: Response 3
+  - Key: campus.outcome
+    English: Learning outcome {number}
+  - Key: campus.question
+    English: Task | Question {number}
+  - Key: campus.criterion
+    English: Rubric | {criterion}
   - Key: attemptlifecycle.boundedobservation.return.authored.demonstration.w.list.received.under.task.1.rubric.1.those
     English: '{value0} under Task 1 / Rubric 1. Those marks are marking hypotheses.
       They do not establish that O2 evaluation was observed. Annotation IDs: {value2}'
@@ -59,7 +75,7 @@ MonoBehaviour:
   - Key: campusexperimentprojection.lateupdate.assign.worklabel.text.inspected.inspected
     English: '{selected} | inspected'
   - Key: campusexperimentprojection.lateupdate.assign.worklabel.text.select.work.at.table.select.work.at.table
-    English: SELECT WORK AT TABLE
+    English: Choose a sample
   - Key: campusgameplayfacade.directroute.directroute.message.return.to.the.station.to.inspect
     English: Return to the station to inspect this passage.
   - Key: campusgameplayfacade.selectinspectedwork.selectinspectedwork.message.inspect.work.before.selecting.it
@@ -130,10 +146,9 @@ MonoBehaviour:
     English: Assistance history is unavailable. Independent or no-help status cannot
       be verified.
   - Key: helpcoordinator.assistancesummary.return.linked.practice.retains.historical.assistance.complete.local.ledger.no.help.actual.help.deliveries.recorded.strategic.actual.help.deliveries.recorded.strategic.see
-    English: '{s_assistance} actual help deliveries recorded; {s_assistance_a_a_strategic}
-      strategic. See delivery and opportunity IDs in the timeline.'
+    English: 'Total help received ({s_assistance}), including strategic help ({s_assistance_a_a_strategic}). See delivery and opportunity IDs in the timeline.'
   - Key: helpcoordinator.assistancesummary.return.linked.practice.retains.historical.assistance.complete.local.ledger.no.help.complete.local.ledger.no.help.complete.local.ledger.no.help.has
-    English: 'Complete local ledger: no help has been shown.'
+    English: 'You haven’t used any help yet.'
   - Key: helpcoordinator.assistancesummary.return.linked.practice.retains.historical.assistance.linked.practice.retains.historical.assistance.linked.practice.retains.historical.assistance.and
     English: Linked practice retains historical assistance and is assisted practice.
   - Key: helpcoordinator.request.assign.help.text.a.grounded.strategy.response.to.your
@@ -178,9 +193,7 @@ MonoBehaviour:
   - Key: input.time
     English: Enter a same-day time, HH:MM
   - Key: lane.empty
-    English: 'Choose a criterion
-
-      in the work controls.'
+    English: Open a sample and select a criterion to mark.
   - Key: lane.literal
     English: '{question} | Maximum {maximum}
 
@@ -217,7 +230,7 @@ MonoBehaviour:
   - Key: localauthority.preparepresenterdecision.scope.requestid.body.synthetic.authored.scenario
     English: 'Synthetic authored scenario: {authoredreason}'
   - Key: localauthority.preparepresenterdecision.scope.requestid.status.authored.response.ready
-    English: '{decision} authored response ready'
+    English: '{decision} reply ready'
   - Key: localauthority.preparereviewdecision.assign.string.reason.returned.after.a.structural.check.no
     English: 'Returned after a structural check: {defect} No semantic alignment judgement
       has been made.'
@@ -397,19 +410,17 @@ MonoBehaviour:
     English: Help is optional. Opening or requesting help is different from actual
       delivery.
   - Key: presentationview.opencoach.coach.history.heading.actual.delivered.help
-    English: Actual delivered help
+    English: Help so far
   - Key: presentationview.opencoach.coach.onramp.caption.reopen.optional.controls
     English: Reopen optional controls
   - Key: presentationview.opencoach.coach.scope.body.controls.review.of.your.recorded.attempt
-    English: Controls, review of your recorded attempt and requested strategy are
-      separate. Leena cannot approve publication, reveal hidden sources or prefill
-      a successful repair.
+    English: Use the tabs to check the controls, review your attempt or ask for a strategy. Leena cannot approve publication, reveal hidden sources or write your revision.
   - Key: presentationview.opencoach.coach.scope.heading.source.bounded.help
-    English: Source-bounded help
+    English: What would you like to check?
   - Key: presentationview.opencoach.opencoach.heading.leena.ai.coach
     English: Leena | AI coach
   - Key: presentationview.opencoach.opencoach.status.offline.voice.unavailable.free.text.strategy
-    English: Offline. Voice unavailable. Free-text strategy responses may be unavailable.
+    English: Offline text help. Replies are limited to the practice material.
   - Key: presentationview.openconversation.write.in.your.own.words.label.write.in.your.own.words
     English: Write in your own words...
   - Key: presentationview.opendebrief.debrief.assistance.heading.actual.assistance
@@ -543,9 +554,9 @@ MonoBehaviour:
   - Key: presentationview.openreview.review.decision.caption.request.separate.review.decision
     English: Request separate review decision
   - Key: presentationview.openreview.review.details.caption.hide.exact.provenance.hide.exact.provenance
-    English: Hide exact provenance
+    English: Hide source details
   - Key: presentationview.openreview.review.details.caption.view.exact.provenance.view.exact.provenance
-    English: View exact provenance
+    English: View source details
   - Key: presentationview.openreview.review.gate.body.current.approval.is.recorded.release.current.approval.is.recorded.release.current.approval.is.recorded.release.is
     English: Current approval is recorded. Release is a separate request.
   - Key: presentationview.openreview.review.gate.body.current.approval.is.recorded.release.no.exact.current.approval.is.no.exact.current.approval.is.recorded
@@ -868,16 +879,13 @@ MonoBehaviour:
     English: The original request is kept in your read-only history.
   - Key: presentationview.showsettingstab.setting.access.body.visible.keyboard.focus.text.status.labels
     English: Visible keyboard focus, text status labels and non-colour cues stay
-      on. All dialogue is readable text. Audio captions are unavailable because no
-      voice or sound cues are provided. Direct routes avoid travel precision.
+      on. All dialogue is readable text. All sound cues are optional. Direct routes avoid travel precision.
   - Key: presentationview.showsettingstab.setting.access.heading.required.accessibility.cues
     English: Required accessibility cues
   - Key: presentationview.showsettingstab.setting.audiogate.body.no.admitted.music.effects.or.voice
-    English: No admitted music, effects or voice clips are loaded by this UI. Separate
-      effects volume and voice playback are unavailable. Silent mode preserves all
-      text and status meaning.
+    English: Adjust ambience, footsteps and desk sounds together. All dialogue is text.
   - Key: presentationview.showsettingstab.setting.audiogate.heading.music.effects.and.voice
-    English: Music, effects and voice
+    English: Campus sound
   - Key: presentationview.showsettingstab.setting.device.body.x.the.editor.controls.the.current
     English: '{screen_width} x {screen_height} | {screen_fullscreenmode}
 
@@ -910,12 +918,11 @@ MonoBehaviour:
   - Key: presentationview.showsettingstab.setting.remapgate.heading.binding.changes.unavailable
     English: Binding changes unavailable
   - Key: presentationview.showsettingstab.showsettingstab.caption.reset.defaults
-    English: Reset defaults
+    English: Reset
   - Key: presentationview.showsettingstab.showsettingstab.heading.settings
     English: Settings | {value1}
   - Key: presentationview.showsettingstab.showsettingstab.status.changes.are.staged.across.tabs.apply
-    English: Changes are staged across tabs. Apply saves anonymous device preferences
-      only. Cancel discards all staged changes.
+    English: Apply saves your settings on this device. Cancel discards changes.
   - Key: presentationview.sidebarstate.return.task.rubric
     English: 'Task {s_task_version} / Rubric {s_rubric_version}
 
@@ -1043,33 +1050,25 @@ MonoBehaviour:
     English: Authored synthetic enactment through the {receipt_authority} command
       route. No learner action or evidence.
   - Key: presentersurfacebridge.showpresenterbrief.presenter.disclosure.body.this.run.operates.the.same.movement
-    English: This run operates the same movement, native fields, previews and commands
-      as manual practice. Its repair, marks, findings and role decisions are authored
-      demonstration content, never your work or learner evidence. No AI or live service
-      is connected.
+    English: Watch a worked example using the same tools as practice. All answers, marks and replies are scripted. No AI or live service is connected.
   - Key: presentersurfacebridge.showpresenterbrief.presenter.disclosure.heading.synthetic.authored.and.offline
-    English: Synthetic, authored and offline
+    English: Offline example
   - Key: presentersurfacebridge.showpresenterbrief.presenter.handback.body.the.walkthrough.uses.a.fresh.isolated
-    English: The walkthrough uses a fresh isolated Presenter session. Returning restores
-      your own session, drafts and prior workspace. Direct routes preserve the same
-      decisions and receipts.
+    English: Your drafts stay where you left them. Return to practice at any time to pick up your work.
   - Key: presentersurfacebridge.showpresenterbrief.presenter.handback.heading.your.current.local.work.is.preserved
-    English: Your current local work is preserved
+    English: Your work is saved
   - Key: presentersurfacebridge.showpresenterbrief.presenter.pacing.body.the.source.presentation.target.is.90
-    English: The source presentation target is 90 seconds. Full progressive typing,
-      readable replies and campus travel take longer. Pace and dwell are editable
-      in the saved Walkthrough asset. Pause, return to your practice, restart and
-      exit remain available throughout.
+    English: Follow the student across campus as she reads, marks and revises. Choose Less motion to move directly between stops. Both routes show the same decisions and results.
   - Key: presentersurfacebridge.showpresenterbrief.presenter.pacing.heading.full.visible.causal.sequence
-    English: Full visible causal sequence
+    English: Choose how to watch
   - Key: presentersurfacebridge.showpresenterbrief.showpresenterbrief.caption.direct.reduced.motion
-    English: Direct / reduced motion
+    English: Less motion
   - Key: presentersurfacebridge.showpresenterbrief.showpresenterbrief.caption.start.walkthrough
-    English: Start walkthrough
+    English: Start
   - Key: presentersurfacebridge.showpresenterbrief.showpresenterbrief.heading.authored.gameplay.walkthrough
-    English: Authored gameplay walkthrough
+    English: Gameplay walkthrough
   - Key: presentersurfacebridge.showpresenterbrief.showpresenterbrief.status.authored.demonstration.no.learner.evidence.or
-    English: Authored demonstration. No learner evidence or measured learning claim.
+    English: This example does not count as your attempt.
   - Key: presentersurfacebridge.showpresenterfinding.presenter.finding.i.heading.exact.authored.demonstration
     English: '{work} | exact authored demonstration'
   - Key: presentersurfacebridge.showpresenterfinding.showpresenterfinding.heading.experiment.reviewer.authored.finding
@@ -1228,7 +1227,7 @@ MonoBehaviour:
   - Key: role.module.reviewer
     English: Module reviewer
   - Key: saved.coach.clear
-    English: Cancel request
+    English: Clear draft
   - Key: saved.coach.send
     English: Send
   - Key: saved.coach.tab.controls
@@ -1294,13 +1293,13 @@ MonoBehaviour:
   - Key: saved.workspace.close
     English: X
   - Key: saved.world.assessment.studio.sign
-    English: Assessment studio
+    English: Assessment Studio
   - Key: saved.world.review.publication.sign
-    English: Module lead
+    English: Module Lead
   - Key: saved.world.source.archive.sign
-    English: SOURCE ARCHIVE
+    English: Source Archive
   - Key: selectedcriterionlane.refresh.assign.identity.text.select.a.criterion.lane.select.a.criterion.lane
-    English: SELECT A CRITERION LANE
+    English: Choose a criterion
   - Key: selectedcriterionlane.refresh.assign.identity.text.selected.lane.earlier.selection.value0.earlier.selection.earlier.selection
     English: 'EARLIER SELECTION  '
   - Key: selectedcriterionlane.refresh.assign.identity.text.selected.lane.earlier.selection.value0.selected.lane.selected.lane
@@ -1433,7 +1432,7 @@ MonoBehaviour:
   - Key: workbenchmodel.previewrubric.previewrubric.message.use.q1.or.q2.and.reconcile
     English: Use Q1 or Q2 and reconcile the total to 20.
   - Key: workbenchmodel.previewtask.previewtask.message.attach.inspected.s.a.and.s
-    English: Attach inspected S_A and S_B and write your decision context.
+    English: Attach Source A and Source B, then explain your decision.
   - Key: workbenchmodel.previewtask.previewtask.message.both.question.texts.are.required.marks
     English: Both question texts are required. Marks must be nonnegative and total
       20.
@@ -1604,10 +1603,9 @@ MonoBehaviour:
   - Key: workbenchview.opensourcelist.inspect.id.caption.value1.open.open
     English: '  |  Open'
   - Key: workbenchview.opensourcelist.sources.intro.body.only.the.passage.you.open.is
-    English: Only the passage you open is admitted to your notebook. Inspection itself
-      is not evidence of understanding.
+    English: Open a passage to add it to your notebook.
   - Key: workbenchview.opensourcelist.sources.intro.heading.inspect.a.literal.passage
-    English: Inspect a literal passage
+    English: Choose a passage
   - Key: workbenchview.opensourcelist.studio.experiment.caption.go.to.the.experiment.table
     English: Go to the experiment table
   - Key: workbenchview.opentask.opentask.heading.task.editor.authored.demonstration.task.editor.authored.demonstration
@@ -1656,8 +1654,7 @@ MonoBehaviour:
   - Key: workbenchview.openworklist.work.id.caption.inspect
     English: Inspect {id}
   - Key: workbenchview.openworklist.work.intro.body.open.the.literal.work.before.assigning
-    English: Open the literal work before assigning its passage to an inspected criterion.
-      Marks and rationale are your hypothesis.
+    English: Read a sample, then choose a criterion to try a mark.
   - Key: workbenchview.openworklist.work.intro.heading.choose.fictional.work
     English: Choose fictional work
   - Key: workbenchview.pause.pause.info.body.reading.typing.and.pausing.do.not
@@ -1789,6 +1786,94 @@ MonoBehaviour:
     English: Fictional practice. No real student data.
   - Key: title.leena.identity
     English: Leena | AI coach
+  - Key: hud.first
+    English: Visit the studio
+  - Key: walkthrough.return
+    English: My practice
+  - Key: walkthrough.menu
+    English: Main menu
+  - Key: walkthrough.captions
+    English: Captions
+  - Key: walkthrough.paused
+    English: Walkthrough paused
+  - Key: walkthrough.complete
+    English: Walkthrough complete
+  - Key: walkthrough.disclosure
+    English: Offline example. This does not count as your attempt.
+  - Key: walkthrough.label
+    English: Walkthrough
+  - Key: walkthrough.short
+    English: Offline example | Not your attempt
+  - Key: coach.clear
+    English: Clear draft
+  - Key: tour.phase.1
+    English: Explore the campus
+  - Key: tour.phase.5
+    English: Ask a colleague about the assignment
+  - Key: tour.phase.10
+    English: Read the learning outcomes in the studio
+  - Key: tour.phase.14
+    English: Check what the questions ask students to do
+  - Key: tour.phase.18
+    English: Compare the marking criteria with the questions
+  - Key: tour.phase.21
+    English: Check the entrance counts in the archive
+  - Key: tour.phase.23
+    English: Read the supplier brochure
+  - Key: tour.phase.29
+    English: Test the first criterion on a sample answer
+  - Key: tour.phase.36
+    English: Check how a list earns full marks
+  - Key: tour.phase.40
+    English: Compare two different student answers
+  - Key: tour.phase.45
+    English: Rewrite the first question in the studio
+  - Key: tour.phase.48
+    English: Revise the second question and its marks
+  - Key: tour.phase.51
+    English: Attach both sources and explain the decision
+  - Key: tour.phase.58
+    English: Check the revised task before saving
+  - Key: tour.phase.61
+    English: Add two marking criteria
+  - Key: tour.phase.66
+    English: Set marks for explaining the sources
+  - Key: tour.phase.71
+    English: Define what a good comparison needs
+  - Key: tour.phase.76
+    English: Require evidence from the extracts
+  - Key: tour.phase.81
+    English: Give credit for recognising limits
+  - Key: tour.phase.88
+    English: Check the marks add up to twenty
+  - Key: tour.phase.100
+    English: Read the revised task and rubric together
+  - Key: tour.phase.112
+    English: Try the revised rubric on a comparison
+  - Key: tour.phase.122
+    English: Check the evidence and its limits
+  - Key: tour.phase.134
+    English: Try the same criteria on a sales pitch
+  - Key: tour.phase.144
+    English: Check which claims the evidence supports
+  - Key: tour.phase.151
+    English: Review the feedback on the comparison
+  - Key: tour.phase.158
+    English: Review the feedback on the pitch
+  - Key: tour.phase.165
+    English: Ask the module lead to review both documents
+  - Key: tour.phase.168
+    English: Arrange a review time
+  - Key: tour.phase.170
+    English: Check exactly which versions were approved
+  - Key: tour.phase.177
+    English: Change a criterion after the review
+  - Key: tour.phase.181
+    English: Check whether the approval still applies
+  - Key: tour.phase.183
+    English: Review what happened and why
+  - Key: hud.offline
+    English: Offline
   - Key: title.leena.status
     English: Offline | Help and controls
   - Key: history.commands

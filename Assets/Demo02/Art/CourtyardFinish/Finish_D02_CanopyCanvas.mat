@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Finish_D02_CanopyCanvas
+  m_Shader: {fileID: 4800000, guid: 796d66e1625f3224f9a1b8204541ec85, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _WearField:
+        m_Texture: {fileID: 2800000, guid: 3cf89578f067b9141ab7ef349d2c465d, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Age: 0.68
+    - _Cull: 2
+    - _Cutoff: 0.5
+    - _Daylight: 0
+    - _ExposureZone: 3
+    - _Finish: 5
+    m_Colors:
+    - _BaseColor: {r: 0.11, g: 0.409, b: 0.405, a: 1}
+    - _Rows: {r: 0.357, g: 0.131, b: 0.01, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

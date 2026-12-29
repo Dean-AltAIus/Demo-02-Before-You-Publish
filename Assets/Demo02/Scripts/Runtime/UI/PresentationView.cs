@@ -43,12 +43,29 @@ namespace Altaius.Demo02.UI
         readonly List<RenderedRowDelivery> deliveries=new List<RenderedRowDelivery>();
         SessionSnapshot S=>Host.Session.Snapshot;
         float Scale=>Applied?.TextScale??1;
+        [Header("Resolution and legibility")]
+        [Range(.5f,.92f)] public float ResolutionExponent=.66f;
+        CanvasScaler displayScaler;
+        Vector2 designCanvas,previousScreen;
+        void FitScreen()
+        {
+            if(!displayScaler||displayScaler.uiScaleMode!=CanvasScaler.ScaleMode.ScaleWithScreenSize)return;
+            var size=new Vector2(Screen.width,Screen.height);
+            if(size==previousScreen||size.x<=0||size.y<=0)return;
+            previousScreen=size;
+            // More physical pixels for sharp lettering, less of the view occupied on larger displays.
+            float ratio=Mathf.Min(size.x/designCanvas.x,size.y/designCanvas.y);
+            displayScaler.referenceResolution=designCanvas*Mathf.Pow(Mathf.Max(1,ratio),1-ResolutionExponent);
+        }
         void Start()
         {
+            displayScaler=Workbench.HudHeader.GetComponentInParent<CanvasScaler>(true);
+            if(displayScaler){designCanvas=displayScaler.referenceResolution;FitScreen();}
             if(Workbench.English)E.Resolver=Workbench.English.Get;
             previousAudioVolume=AudioListener.volume;previousAudioPause=AudioListener.pause;
             Applied=LocalPresentationPreferences.Load();BindLifecycle();
             Workbench.PauseRequested+=Pause;Workbench.ReviewRequested+=OpenReview;
+            UpdateTalkLabel();
             TalkLauncher.onClick.AddListener(()=>OpenConversation(ConversationRole));CoachLauncher.onClick.AddListener(OpenCoach);
             Canvas.willRenderCanvases+=OnCanvasRender;
             foreach(var screen in Surfaces)
@@ -65,10 +82,11 @@ namespace Altaius.Demo02.UI
             ApplyPreferences(false);if(ShowTitleOnStart)OpenTitle();else CloseSurface();
         }
         void OnDestroy()
-        {Canvas.willRenderCanvases-=OnCanvasRender;if(Workbench){Workbench.PauseRequested-=Pause;Workbench.ReviewRequested-=OpenReview;}AudioListener.volume=previousAudioVolume;AudioListener.pause=previousAudioPause;}
+        {if(displayScaler)displayScaler.referenceResolution=designCanvas;Canvas.willRenderCanvases-=OnCanvasRender;if(Workbench){Workbench.PauseRequested-=Pause;Workbench.ReviewRequested-=OpenReview;}AudioListener.volume=previousAudioVolume;AudioListener.pause=previousAudioPause;}
         public void BindLifecycle()=>Lifecycle=new AttemptLifecycle(Host.Session,Host.TrustedScenarioController);
         void Update()
         {
+            FitScreen();
             if(Lifecycle==null)return;
             if(Workbench.TextScale!=Scale&&!(Overlay&&Overlay.activeSelf)){Applied.TextScale=Workbench.TextScale;}
             if(Lifecycle.Dispatch.Tick(Time.unscaledTime,Lifecycle.Paused)&&SurfaceId=="conversation")RenderConversation();
@@ -124,6 +142,16 @@ namespace Altaius.Demo02.UI
         {var row=current.Rows.Take(NativeRowKind.Input,id);row.BindInput(label,value,v=>{lastEditedControl=id;changed(v);},Scale,multiline);return row;}
         void Button(Button button,string label,Action action)
         {button.gameObject.SetActive(action!=null);button.GetComponentInChildren<Text>().text=label;button.onClick.RemoveAllListeners();if(action!=null)button.onClick.AddListener(()=>Guard(action));}
+        void MarkTab(int index)
+        {
+            for(int i=0;i<current.TabButtons.Length;i++)
+            {
+                var tile=current.TabButtons[i].GetComponentInChildren<NativeFrame>(true);
+                if(!tile)continue;
+                tile.SelectedTab=i==index;
+                tile.SetVerticesDirty();
+            }
+        }
         void Finish(string status="")
         {current.Status.text=status;current.ApplyScale(Scale);Canvas.ForceUpdateCanvases();var first=current.Primary.gameObject.activeSelf?current.Primary:current.GetComponentsInChildren<Selectable>().FirstOrDefault(s=>s.IsActive()&&s.IsInteractable()&&s!=current.Close);if(first)EventSystem.current?.SetSelectedGameObject(first.gameObject);}
         public void Guard(Action action)
@@ -179,9 +207,19 @@ namespace Altaius.Demo02.UI
             Finish(E.Get("presentationview.openonramp.openonramp.status.you.can.reopen.controls.from.leena","You can reopen controls from Leena at any time."));
             AfterRendered(helpRow.Body,help.Id,()=>{Lifecycle.Help.Acknowledge(help);Host.NotifyChanged();},true);
         }
+        void UpdateTalkLabel()
+        {
+            var label=TalkLauncher.GetComponentInChildren<Text>(true);
+            label.text=RoleName(ConversationRole);
+            label.resizeTextForBestFit=true;
+            label.resizeTextMinSize=11;
+            label.resizeTextMaxSize=14;
+            var button=(RectTransform)TalkLauncher.transform;
+            button.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,ConversationRole==ActorRole.Colleague?130:188);
+        }
         public void OpenConversation(ActorRole role)
         {
-            ConversationRole=role;Begin("conversation",RoleName(role));current.ComposerDraft.BindInput(E.Get("presentationview.openconversation.write.in.your.own.words.label.write.in.your.own.words","Write in your own words..."),Lifecycle.Conversation.Draft(role),v=>{lastEditedControl="Composer";Lifecycle.Conversation.SetDraft(ConversationRole,v);},Scale,true);RenderConversation();
+            ConversationRole=role;UpdateTalkLabel();Begin("conversation",RoleName(role));current.ComposerDraft.BindInput(E.Get("presentationview.openconversation.write.in.your.own.words.label.write.in.your.own.words","Write in your own words..."),Lifecycle.Conversation.Draft(role),v=>{lastEditedControl="Composer";Lifecycle.Conversation.SetDraft(ConversationRole,v);},Scale,true);RenderConversation();
         }
         static ActorRole RoleAt(int i)=>i==0?ActorRole.Colleague:i==1?ActorRole.ModuleLead:ActorRole.ExperimentReviewer;
         public static string RoleName(ActorRole role)=>role==ActorRole.Learner?E.Get("role.learner","Learner"):role==ActorRole.Colleague?E.Get("role.colleague","Colleague"):role==ActorRole.ModuleLead?E.Get("role.module.reviewer","Module reviewer"):E.Get("role.experiment.reviewer","Experiment reviewer");
@@ -226,13 +264,19 @@ namespace Altaius.Demo02.UI
         public void OpenCoach()
         {
             Begin("coach",E.Get("presentationview.opencoach.opencoach.heading.leena.ai.coach","Leena | AI coach"));current.ComposerDraft.BindInput(E.Get("presentationview.start.write.your.own.help.request.label.write.your.own.help.request","Write your own help request..."),HelpDraft,v=>{lastEditedControl="Composer";HelpDraft=v;},Scale,true);
-            Text("Coach.Scope",E.Get("presentationview.opencoach.coach.scope.heading.source.bounded.help","Source-bounded help"),E.Get("presentationview.opencoach.coach.scope.body.controls.review.of.your.recorded.attempt","Controls, review of your recorded attempt and requested strategy are separate. Leena cannot approve publication, reveal hidden sources or prefill a successful repair."));
-            Text("Coach.History",E.Get("presentationview.opencoach.coach.history.heading.actual.delivered.help","Actual delivered help"),HelpCoordinator.AssistanceSummary(S));
+            MarkTab(-1);
+            var clear=current.CancelRequest.GetComponentInChildren<Text>(true);
+            if(clear)clear.text=E.Get("coach.clear","Clear draft");
+            var erase=current.CancelRequest.GetComponentInChildren<NativeIcon>(true);
+            if(erase){erase.Kind=NativeIconKind.Erase;erase.SetVerticesDirty();}
+            Text("Coach.Scope",E.Get("presentationview.opencoach.coach.scope.heading.source.bounded.help","What would you like to check?"),E.Get("presentationview.opencoach.coach.scope.body.controls.review.of.your.recorded.attempt","Use the tabs to check the controls, review your attempt or ask for a strategy. Leena cannot approve publication, reveal hidden sources or write your revision."));
+            Text("Coach.History",E.Get("presentationview.opencoach.coach.history.heading.actual.delivered.help","Help so far"),HelpCoordinator.AssistanceSummary(S));
             Action("Coach.Onramp",E.Get("presentationview.opencoach.coach.onramp.caption.reopen.optional.controls","Reopen optional controls"),OpenOnramp);
-            Finish(E.Get("presentationview.opencoach.opencoach.status.offline.voice.unavailable.free.text.strategy","Offline. Voice unavailable. Free-text strategy responses may be unavailable."));
+            Finish(E.Get("presentationview.opencoach.opencoach.status.offline.voice.unavailable.free.text.strategy","Offline text help. Replies are limited to the practice material."));
         }
         public void RequestHelp(HelpIntent intent,bool freeText=false)
         {
+            MarkTab(freeText?-1:(int)intent);
             var help=Lifecycle.Help.Request(intent,CurrentOpportunity(),freeText?HelpDraft:"");
             current.Rows.Begin();var row=Text("Coach.Reply",((help.Available)?E.Get("presentationview.requesthelp.coach.reply.heading.leena.requested.help.leena.requested.help","Leena | requested help"):E.Get("presentationview.requesthelp.coach.reply.heading.help.unavailable.help.unavailable","Help unavailable")),help.Text);
             Text("Coach.Identity",E.Get("presentationview.requesthelp.coach.identity.heading.delivery.scope","Delivery scope"),E.Format("presentationview.requesthelp.coach.identity.body.delivery.opportunity","Delivery {help_id}\nOpportunity {help_opportunityid}\n{value5}","help_id",help.Id,"help_opportunityid",help.OpportunityId,"value5",((help.Strategic)?E.Get("presentationview.requesthelp.coach.identity.body.value5.strategic.help.attributed.only.when.strategic.help.attributed.only.when.displayed","Strategic help, attributed only when displayed."):E.Get("presentationview.requesthelp.coach.identity.body.value5.controls.or.recorded.facts.no.controls.or.recorded.facts.no.competence","Controls or recorded facts. No competence claim."))));
@@ -396,18 +440,19 @@ namespace Altaius.Demo02.UI
         {
             settingsTab=tab;Begin("settings",E.Format("presentationview.showsettingstab.showsettingstab.heading.settings","Settings | {value1}","value1",new[]{E.Get("settings.tab.audio","Audio"),E.Get("settings.tab.display","Display"),E.Get("settings.tab.input","Input"),E.Get("settings.tab.accessibility","Accessibility"),E.Get("settings.tab.language","Language")}[tab]));
             foreach(var row in current.SettingRows)row.gameObject.SetActive(row.Tab==tab);
+            MarkTab(tab);
             current.MasterSlider.onValueChanged.RemoveAllListeners();current.MasterSlider.SetValueWithoutNotify(Mathf.Round(Staged.Master*20)*5);current.MasterValue.text=Mathf.RoundToInt(Staged.Master*100)+"%";
             current.MasterSlider.onValueChanged.AddListener(v=>{var snapped=Mathf.Round(v/5)*5;current.MasterSlider.SetValueWithoutNotify(snapped);Staged.Master=snapped/100f;current.MasterValue.text=Mathf.RoundToInt(snapped)+"%";});
             BindToggle(current.SilentToggle,Staged.Silent,v=>Staged.Silent=v);BindToggle(current.MotionToggle,Staged.ReducedMotion,v=>Staged.ReducedMotion=v);BindToggle(current.ContrastToggle,Staged.HighContrast,v=>Staged.HighContrast=v);
             current.TextSizeDropdown.onValueChanged.RemoveAllListeners();var scales=new[]{1f,1.25f,1.5f,2f};current.TextSizeDropdown.SetValueWithoutNotify(Array.FindIndex(scales,v=>Mathf.Approximately(v,Staged.TextScale)));current.TextSizeDropdown.onValueChanged.AddListener(i=>Staged.TextScale=scales[i]);
             if(tab==0)
-            {Text("Setting.AudioGate",E.Get("presentationview.showsettingstab.setting.audiogate.heading.music.effects.and.voice","Music, effects and voice"),E.Get("presentationview.showsettingstab.setting.audiogate.body.no.admitted.music.effects.or.voice","No admitted music, effects or voice clips are loaded by this UI. Separate effects volume and voice playback are unavailable. Silent mode preserves all text and status meaning."));}
+            {Text("Setting.AudioGate",E.Get("presentationview.showsettingstab.setting.audiogate.heading.music.effects.and.voice","Campus sound"),E.Get("presentationview.showsettingstab.setting.audiogate.body.no.admitted.music.effects.or.voice","Adjust ambience, footsteps and desk sounds together. All dialogue is text."));}
             else if(tab==1){Text("Setting.Device",E.Get("presentationview.showsettingstab.setting.device.heading.current.device.rendering","Current device rendering"),E.Format("presentationview.showsettingstab.setting.device.body.x.the.editor.controls.the.current","{screen_width} x {screen_height} | {screen_fullscreenmode}\nThe Editor controls the current viewport. Resolution, window-mode and brightness overrides are unavailable here. No source-approved rendering default is invented.","screen_width",Screen.width,"screen_height",Screen.height,"screen_fullscreenmode",Screen.fullScreenMode));Text("Setting.DisplayPolicy",E.Get("presentationview.showsettingstab.setting.displaypolicy.heading.stable.presentation","Stable presentation"),E.Get("presentationview.showsettingstab.setting.displaypolicy.body.camera.shake.and.head.bob.are","Camera shake and head bob are not used. Reduced motion is available in Accessibility."));}
             else if(tab==2){Text("Setting.Input",E.Get("presentationview.showsettingstab.setting.input.heading.keyboard.and.mouse","Keyboard and mouse"),E.Get("presentationview.showsettingstab.setting.input.body.wasd.move.hold.right.mouse.look","Arrow keys: move. Hold right mouse: look. E: inspect. Tab: direct routes or next UI focus. Shift+Tab: previous focus. Enter or Space: activate. Escape: back or pause. Wheel: focused scroll. Text Enter inserts a line break; use Send to submit."));Text("Setting.RemapGate",E.Get("presentationview.showsettingstab.setting.remapgate.heading.binding.changes.unavailable","Binding changes unavailable"),E.Get("presentationview.showsettingstab.setting.remapgate.body.this.local.slice.uses.the.source","This demo uses fixed keyboard controls. Remapping, controller input, speech input and pointer pan are unavailable. Direct routes and native numeric fields use the same domain commands."));}
             else if(tab==3)
-            {Text("Setting.Access",E.Get("presentationview.showsettingstab.setting.access.heading.required.accessibility.cues","Required accessibility cues"),E.Get("presentationview.showsettingstab.setting.access.body.visible.keyboard.focus.text.status.labels","Visible keyboard focus, text status labels and non-colour cues stay on. All dialogue is readable text. Audio captions are unavailable because no voice or sound cues are provided. Direct routes avoid travel precision."));}
+            {Text("Setting.Access",E.Get("presentationview.showsettingstab.setting.access.heading.required.accessibility.cues","Required accessibility cues"),E.Get("presentationview.showsettingstab.setting.access.body.visible.keyboard.focus.text.status.labels","Visible keyboard focus, text status labels and non-colour cues stay on. All dialogue is readable text. All sound cues are optional. Direct routes avoid travel precision."));}
             else{Text("Setting.Language",E.Get("presentationview.showsettingstab.setting.language.heading.english.available","English | Available"),E.Get("presentationview.showsettingstab.setting.language.body.english.is.the.current.interface.language","English is the current interface language. Arabic is pending terminology, RTL, font, input and intent review. Arabic and voice input are unavailable."));}
-            Button(current.Primary,E.Get("settings.apply","Apply"),()=>{Applied=Staged.Copy();ApplyPreferences(true);ReturnSettings();});Button(current.Secondary,E.Get("presentationview.beginpractice.beginpractice.caption.cancel","Cancel"),ReturnSettings);Button(current.Tertiary,E.Get("presentationview.showsettingstab.showsettingstab.caption.reset.defaults","Reset defaults"),()=>{Staged=new LocalPresentationPreferences();ShowSettingsTab(settingsTab);});Finish(E.Get("presentationview.showsettingstab.showsettingstab.status.changes.are.staged.across.tabs.apply","Changes are staged across tabs. Apply saves anonymous device preferences only. Cancel discards all staged changes."));
+            Button(current.Primary,E.Get("settings.apply","Apply"),()=>{Applied=Staged.Copy();ApplyPreferences(true);ReturnSettings();});Button(current.Secondary,E.Get("presentationview.beginpractice.beginpractice.caption.cancel","Cancel"),ReturnSettings);Button(current.Tertiary,E.Get("presentationview.showsettingstab.showsettingstab.caption.reset.defaults","Reset"),()=>{Staged=new LocalPresentationPreferences();ShowSettingsTab(settingsTab);});Finish(E.Get("presentationview.showsettingstab.showsettingstab.status.changes.are.staged.across.tabs.apply","Apply saves your settings on this device. Cancel discards changes."));
         }
         static void BindToggle(Toggle toggle,bool value,Action<bool> changed){toggle.onValueChanged.RemoveAllListeners();toggle.SetIsOnWithoutNotify(value);toggle.onValueChanged.AddListener(v=>changed(v));}
         void ApplyPreferences(bool persist)

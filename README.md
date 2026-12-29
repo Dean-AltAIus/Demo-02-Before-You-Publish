@@ -24,3 +24,17 @@ Read [integrated acceptance](Docs/AI/IntegratedAcceptance.md), [project context]
 Development uses `dev`; `main` is preserved. Do not trigger GitHub-hosted builds or dispatch build workflows. Dean has directed that no further local player builds are needed for this buildout; remaining validation uses the Editor.
 
 The private developer reference pack, reviewer oracles, machine-specific validation receipts, credentials and participant data are excluded from public source. AI/SIE transport is disconnected, with blank endpoint and identity slots. The installed Unity MCP package is an Editor authoring tool, not the simulation's AI integration.
+
+## Local Windows build
+
+For a separately authorised local build, open the project in Unity 6000.0.71f1 with Windows Build Support and let Package Manager resolve the locked dependencies. In File > Build Profiles, select Windows x86-64, confirm that BeforeYouPublish_Campus is the only enabled scene and choose Build into a new folder outside the checkout. The optional MCP Roslyn compiler plug-ins are for editor tooling only.
+
+## Campus audio
+
+ChatGPT Sound, 29 December 2026. The soundstage prefab in CourtyardFinish uses the edited 48 kHz files under Assets/Demo02/Audio/Campus.
+
+* Quadrangle.wav is a stereo courtyard bed with a three second equal power loop crossfade. Sparrows.wav and Blackbird.wav are occasional calls.
+* Limestone1.wav through Limestone6.wav are mono step variations tied to distance travelled.
+* Folio.wav and Page.wav accompany documents. Nib.wav, Close.wav, Latch.wav and Select.wav cover writing, closing, archive access and control focus.
+
+The one shots are trimmed, faded and peak matched. Channel levels and stride can be adjusted on CampusSoundstage. Master volume and silent mode apply to the whole mix.
