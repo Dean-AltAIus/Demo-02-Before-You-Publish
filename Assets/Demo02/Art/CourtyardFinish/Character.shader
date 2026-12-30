@@ -12,6 +12,15 @@ Shader "Altaius/Demo02/Campus portrait"
  }
  SubShader{
  Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry"}
+ // The opaque auxiliary passes use URP's own vertex and fragment paths.
+ // Keep their material layout identical to the forward pass for SRP batching.
+ HLSLINCLUDE
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ CBUFFER_START(UnityPerMaterial)
+ float4 _BaseColor,_BaseMap_ST;
+ float _Wrap,_Edge,_Detail,_PortraitAtlas;
+ CBUFFER_END
+ ENDHLSL
  Pass{
  Name "Campus portrait"
  Tags{"LightMode"="UniversalForwardOnly"}
@@ -27,10 +36,6 @@ Shader "Altaius/Demo02/Campus portrait"
  #pragma multi_compile_fog
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
- CBUFFER_START(UnityPerMaterial)
- float4 _BaseColor,_BaseMap_ST;
- float _Wrap,_Edge,_Detail,_PortraitAtlas;
- CBUFFER_END
  struct vp{float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float2 uv:TEXCOORD2;half fog:TEXCOORD3;};
  vp vert(float3 pos:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0){
  vp o;o.world=TransformObjectToWorld(pos);o.pos=TransformWorldToHClip(o.world);o.uv=TRANSFORM_TEX(uv,_BaseMap);o.n=TransformObjectToWorldNormal(n);o.fog=ComputeFogFactor(o.pos.z);return o;}
@@ -63,6 +68,9 @@ Shader "Altaius/Demo02/Campus portrait"
      float2 p = float2(i.uv.x, 1.0-i.uv.y) * 2048.0;
      float footprint = max(length(ddx(p)), length(ddy(p)));
      float bias = lerp(max(-0.8, _Detail * 0.44),_Detail,smoothstep(1.0,4.0,footprint));
+     // Permit the full close-up detail bias, but filter tiny atlas islands
+     // at the distant courtyard shot rather than sampling isolated texels.
+     bias=lerp(bias,max(bias,-.24),smoothstep(5.,12.,footprint));
      float3 source = SAMPLE_TEXTURE2D_BIAS(_BaseMap,sampler_BaseMap,i.uv,bias).rgb;
 
      float learner = 1.0 - step(0.5, abs(_PortraitAtlas - 1.0));
@@ -116,6 +124,14 @@ Shader "Altaius/Demo02/Campus portrait"
  #if defined(_ADDITIONAL_LIGHTS)
  InputData inputData=(InputData)0;
  inputData.positionWS=i.world; inputData.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.pos);
+ // Forward+ stores directional fill separately from the tiled light list.
+ #if USE_FORWARD_PLUS
+ [loop] for(uint j=0;j<min(URP_FP_DIRECTIONAL_LIGHTS_COUNT,MAX_VISIBLE_LIGHTS);++j)
+ {
+     Light fill=GetAdditionalLight(j,i.world);
+     lighting+=fill.color*fill.distanceAttenuation*saturate((dot(n,fill.direction)+.26)/1.26)*.72;
+ }
+ #endif
  uint count=GetAdditionalLightsCount();
  LIGHT_LOOP_BEGIN(count)
  Light l=GetAdditionalLight(lightIndex,i.world,half4(1,1,1,1));
@@ -190,8 +206,51 @@ Shader "Altaius/Demo02/Campus portrait"
  }
  ENDHLSL
  }
- UsePass "Universal Render Pipeline/Lit/ShadowCaster"
- UsePass "Universal Render Pipeline/Lit/DepthOnly"
- UsePass "Universal Render Pipeline/Lit/DepthNormals"
+ Pass
+ {
+     Name "ShadowCaster"
+     Tags { "LightMode"="ShadowCaster" }
+     ZWrite On Cull [_Cull] ZTest LEqual ColorMask 0
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex ShadowPassVertex
+     #pragma fragment ShadowPassFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthOnly"
+     Tags { "LightMode"="DepthOnly" }
+     ZWrite On Cull [_Cull] ColorMask R
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthOnlyVertex
+     #pragma fragment DepthOnlyFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthNormals"
+     Tags { "LightMode"="DepthNormals" }
+     ZWrite On Cull [_Cull]
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthNormalsVertex
+     #pragma fragment DepthNormalsFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+     #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+     ENDHLSL
+ }
  }
 }

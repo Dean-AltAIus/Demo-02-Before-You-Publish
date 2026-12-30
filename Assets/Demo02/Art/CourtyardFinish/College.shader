@@ -13,6 +13,15 @@ Shader "Altaius/Demo02/College surfaces" {
  }
  SubShader{
  Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
+ // The opaque auxiliary passes use URP's own vertex and fragment paths.
+ // Keep their material layout identical to the forward pass for SRP batching.
+ HLSLINCLUDE
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ CBUFFER_START(UnityPerMaterial)
+ float4 _BaseMap_ST,_BaseColor,_Rows;
+ float _Finish,_ExposureZone,_Age,_Daylight;
+ CBUFFER_END
+ ENDHLSL
  Pass{
  Tags{"LightMode"="UniversalForwardOnly"}
  HLSLPROGRAM
@@ -29,10 +38,6 @@ Shader "Altaius/Demo02/College surfaces" {
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
  TEXTURE2D(_WearField);SAMPLER(sampler_WearField);
- CBUFFER_START(UnityPerMaterial)
- float4 _BaseMap_ST,_BaseColor,_Rows;
- float _Finish,_ExposureZone,_Age,_Daylight;
- CBUFFER_END
  struct V{float4 pos:SV_POSITION;float3 ws:TEXCOORD0;float3 n:TEXCOORD1;float3 tile:TEXCOORD2;float3 ln:TEXCOORD4;half fog:TEXCOORD3;};
  V vert(float3 p:POSITION,float3 n:NORMAL){
  V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);o.tile=p;o.ln=abs(n);
@@ -129,6 +134,23 @@ Shader "Altaius/Demo02/College surfaces" {
     sky+=lightBand*.145;
     sheen=lerp(float3(.012,.021,.03),float3(.21,.37,.58),sky)*(.5+edge);
     base*=.52+.09*patina;spec=.175;rough=74.;
+    // Leaded hall windows. Slight pane-to-pane changes in angle vary
+    // the reflected sky while the recessed timber remains in shadow.
+    if(_Rows.w>.5){
+       float2 p=float2(dot(i.ws.xz,float2(n.z,-n.x)),i.ws.y);
+       float2 cell=p/float2(.48,.58);
+       float tint=hash(floor(cell));
+       float2 sides=.5-abs(frac(cell)-.5);
+       float2 footprint=max(fwidth(cell),.002);
+       float2 inset=smoothstep(.015-footprint*.46,.036+footprint*.46,sides);
+       float reflection=saturate(.3+.54*sky+.34*(tint-.5)+.25*noise(p*.83));
+       float cloud=noise(float2(ray.x*14.,ray.y*21.)+.15*tint);
+       float3 colour=lerp(float3(.021,.014,.014),float3(.104,.185,.274),reflection*reflection);
+       colour+=float3(.094,.084,.068)*smoothstep(.56,.91,cloud)*reflection;
+       float lead=lerp(.23,1.,inset.x*inset.y);
+       sheen=colour*lead;
+       base*=.39*lead;
+    }
  } else if(_Finish<4.5) {
     base*=.94+.085*patina+.12*pit;
     sheen=base*.14+float3(.044,.057,.068)*edge;spec=.154;rough=58.;
@@ -150,6 +172,14 @@ Shader "Altaius/Demo02/College surfaces" {
  #if defined(_ADDITIONAL_LIGHTS)
  InputData inputData=(InputData)0;
  inputData.positionWS=i.ws;inputData.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(i.pos);
+ // Forward+ stores directional fill separately from the tiled light list.
+ #if USE_FORWARD_PLUS
+ [loop] for(uint j=0;j<min(URP_FP_DIRECTIONAL_LIGHTS_COUNT,MAX_VISIBLE_LIGHTS);++j)
+ {
+     Light fill=GetAdditionalLight(j,i.ws);
+     light+=fill.color*fill.distanceAttenuation*saturate(dot(n,fill.direction));
+ }
+ #endif
  uint count=GetAdditionalLightsCount();
  LIGHT_LOOP_BEGIN(count)
  Light l=GetAdditionalLight(lightIndex,i.ws,half4(1,1,1,1));
@@ -166,8 +196,51 @@ Shader "Altaius/Demo02/College surfaces" {
  return half4(MixFog(c*ao,i.fog),1);}
  ENDHLSL
  }
- UsePass "Universal Render Pipeline/Lit/ShadowCaster"
- UsePass "Universal Render Pipeline/Lit/DepthOnly"
- UsePass "Universal Render Pipeline/Lit/DepthNormals"
+ Pass
+ {
+     Name "ShadowCaster"
+     Tags { "LightMode"="ShadowCaster" }
+     ZWrite On Cull [_Cull] ZTest LEqual ColorMask 0
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex ShadowPassVertex
+     #pragma fragment ShadowPassFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthOnly"
+     Tags { "LightMode"="DepthOnly" }
+     ZWrite On Cull [_Cull] ColorMask R
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthOnlyVertex
+     #pragma fragment DepthOnlyFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthNormals"
+     Tags { "LightMode"="DepthNormals" }
+     ZWrite On Cull [_Cull]
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthNormalsVertex
+     #pragma fragment DepthNormalsFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+     #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+     ENDHLSL
+ }
  }
 }

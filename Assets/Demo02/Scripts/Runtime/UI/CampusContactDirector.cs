@@ -15,6 +15,23 @@ namespace Altaius.Demo02.UI
         public CampusGameplayFacade Gameplay;public WorkbenchView Workbench;public PresentationView UI;
         public Animator Learner;public ContactMotionLibrary Library;public ContactBinding[] Bindings;
         public AnimationClip StopClip,TurnClip;public string StopState="D02_Learner_Stop_v013",TurnState="D02_Learner_Turn_v013";
+        public float TurnProgress { get; private set; }
+        public float TurnAngle { get; private set; }
+        internal float ClosingYaw => active==null ? 0 :
+            Mathf.DeltaAngle(Gameplay.Motor.CharacterVisual.eulerAngles.y,active.Binding.Stance.eulerAngles.y);
+        internal Vector3 StanceDelta=>active==null?Vector3.zero:
+            Vector3.ProjectOnPlane(active.Binding.Stance.position-Gameplay.Motor.transform.position,Vector3.up);
+        internal float StopProgress=>VisiblePhase=="Stop" && StopClip?
+            Mathf.Clamp01(elapsed/Mathf.Max(.001f,StopClip.length)):0;
+        Quaternion turnOrigin;
+        void BeginPivot()
+        {
+            turnOrigin=Gameplay.Motor.CharacterVisual.rotation;
+            TurnAngle=Mathf.DeltaAngle(turnOrigin.eulerAngles.y,active.Binding.Stance.eulerAngles.y);
+            TurnProgress=0;
+            VisiblePhase="Turn";
+            elapsed=0;
+        }
         public string IdleState="Idle";public float ArrivalTolerance=.008f,ApproachTimeout=6f;
         public string VisiblePhase {get;private set;}="Idle";
         public string LastProblem {get;private set;}
@@ -106,7 +123,7 @@ namespace Altaius.Demo02.UI
                 var delta=Gameplay.Motor.transform.position-active.Binding.Stance.position;delta.y=0;float d=delta.magnitude;
                 travelElapsed+=dt;stalled=d>=lastDistance-.0002f?stalled+dt:0;lastDistance=d;
                 if(d<=ArrivalTolerance)
-                {VisiblePhase=StopClip?"Stop":"Turn";elapsed=0;}
+                {if(StopClip){VisiblePhase="Stop";elapsed=0;}else BeginPivot();}
                 else if(travelElapsed>ApproachTimeout||stalled>1.2f){LastProblem="Contact stance is obstructed: "+active.Binding.Id;Cancelled++;Release();}
                 return;
             }
@@ -114,11 +131,16 @@ namespace Altaius.Demo02.UI
             {
                 Gameplay.Motor.MoveToContact(Gameplay.Motor.transform.position,Gameplay.Motor.CharacterVisual.rotation,dt);
                 elapsed+=dt;Sample(StopState,StopClip,Mathf.Min(elapsed,StopClip.length));
-                if(elapsed>=StopClip.length){VisiblePhase="Turn";elapsed=0;}return;
+                if(elapsed>=StopClip.length)BeginPivot();return;
             }
             if(VisiblePhase=="Turn")
             {
-                Gameplay.Motor.MoveToContact(Gameplay.Motor.transform.position,active.Binding.Stance.rotation,dt);elapsed+=dt;
+                elapsed+=dt;
+                TurnProgress=TurnClip?Mathf.Clamp01(elapsed/Mathf.Max(.001f,TurnClip.length)):1;
+                // Distribute the rotation across the existing turn rather than
+                // finishing it in the first couple of frames with both feet down.
+                var facing=Quaternion.Slerp(turnOrigin,active.Binding.Stance.rotation,TurnProgress);
+                Gameplay.Motor.MoveToContact(Gameplay.Motor.transform.position,facing,dt);
                 if(TurnClip)Sample(TurnState,TurnClip,Mathf.Min(elapsed,TurnClip.length));
                 if((!TurnClip||elapsed>=TurnClip.length)&&Quaternion.Angle(Gameplay.Motor.CharacterVisual.rotation,active.Binding.Stance.rotation)<1){VisiblePhase="Approach";elapsed=0;SampleApproach(0);}return;
             }

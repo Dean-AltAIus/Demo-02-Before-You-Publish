@@ -883,7 +883,7 @@ MonoBehaviour:
   - Key: presentationview.showsettingstab.setting.access.heading.required.accessibility.cues
     English: Required accessibility cues
   - Key: presentationview.showsettingstab.setting.audiogate.body.no.admitted.music.effects.or.voice
-    English: Adjust ambience, footsteps and desk sounds together. All dialogue is text.
+    English: Adjust music, ambience and effects together. All dialogue is text.
   - Key: presentationview.showsettingstab.setting.audiogate.heading.music.effects.and.voice
     English: Campus sound
   - Key: presentationview.showsettingstab.setting.device.body.x.the.editor.controls.the.current

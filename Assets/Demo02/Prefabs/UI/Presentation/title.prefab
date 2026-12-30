@@ -302,6 +302,11 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   Kind: 1
+  Relief: {fileID: 4300000, guid: 1c24451993a047b44a61cdc86f817c6d, type: 2}
+  Inscription: {fileID: 4300000, guid: c4c2756b08e173844a7e1777f53c8d6d, type: 2}
+  Heading: {fileID: 3355686106309688148}
+  InscribedText: Before You Publish
+  ReliefScale: 1
 --- !u!1 &1685330362241812307
 GameObject:
   m_ObjectHideFlags: 0
@@ -507,6 +512,11 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   Kind: 0
+  Relief: {fileID: 0}
+  Inscription: {fileID: 0}
+  Heading: {fileID: 0}
+  InscribedText: 
+  ReliefScale: 1
 --- !u!1 &1863219193067020894
 GameObject:
   m_ObjectHideFlags: 0
@@ -593,6 +603,7 @@ GameObject:
   - component: {fileID: 3204038073831623798}
   - component: {fileID: 3876904690101682913}
   - component: {fileID: 8489561584455460280}
+  - component: {fileID: 7877160097208255366}
   m_Layer: 0
   m_Name: Leena availability
   m_TagString: Untagged
@@ -661,6 +672,21 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: Offline | Help and controls
+--- !u!114 &7877160097208255366
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2163362757037994757}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7c94f2003a10f24590a16f468049a9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Gilt: 0
+  TitleRelief: {fileID: 0}
+  Depth: 0.74
 --- !u!1 &2919073744902161502
 GameObject:
   m_ObjectHideFlags: 0
@@ -1044,6 +1070,7 @@ GameObject:
   - component: {fileID: 9171478937559365039}
   - component: {fileID: 1334005159669718703}
   - component: {fileID: 3764789767895789053}
+  - component: {fileID: 6308182222965584823}
   m_Layer: 0
   m_Name: Title purpose
   m_TagString: Untagged
@@ -1114,6 +1141,21 @@ MonoBehaviour:
   m_Text: 'Explore, question and refine
 
     before you publish.'
+--- !u!114 &6308182222965584823
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3710230195477414843}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7c94f2003a10f24590a16f468049a9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Gilt: 0
+  TitleRelief: {fileID: 0}
+  Depth: 0.74
 --- !u!1 &3798558116958942170
 GameObject:
   m_ObjectHideFlags: 0
@@ -1125,6 +1167,7 @@ GameObject:
   - component: {fileID: 2007571402725514472}
   - component: {fileID: 7860501459010514805}
   - component: {fileID: 6772165188472622992}
+  - component: {fileID: 7481619746994412355}
   m_Layer: 0
   m_Name: Leena identity
   m_TagString: Untagged
@@ -1193,6 +1236,21 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: Leena | AI coach
+--- !u!114 &7481619746994412355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3798558116958942170}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7c94f2003a10f24590a16f468049a9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Gilt: 0
+  TitleRelief: {fileID: 0}
+  Depth: 0.74
 --- !u!1 &3866478085522382277
 GameObject:
   m_ObjectHideFlags: 0
@@ -1663,6 +1721,7 @@ GameObject:
   - component: {fileID: 3382752180410680164}
   - component: {fileID: 7687358323568236627}
   - component: {fileID: 6387429023407511817}
+  - component: {fileID: 7847723419209800616}
   m_Layer: 0
   m_Name: Actual status and request identity
   m_TagString: Untagged
@@ -1733,6 +1792,21 @@ MonoBehaviour:
   m_Text: 'Fictional, offline practice.
 
     No real student data.'
+--- !u!114 &7847723419209800616
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5132469282241969730}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7c94f2003a10f24590a16f468049a9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Gilt: 0
+  TitleRelief: {fileID: 0}
+  Depth: 0.74
 --- !u!1 &5364689575326503393
 GameObject:
   m_ObjectHideFlags: 0
@@ -1886,8 +1960,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 228, y: -124}
-  m_SizeDelta: {x: 110, y: 44}
+  m_AnchoredPosition: {x: 209, y: -107}
+  m_SizeDelta: {x: 148, y: 64}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &316299342029420945
 CanvasRenderer:
@@ -1918,6 +1992,11 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   Kind: 2
+  Relief: {fileID: 4300000, guid: fa133eb72ffe22945909ea64a64e62f1, type: 2}
+  Inscription: {fileID: 0}
+  Heading: {fileID: 0}
+  InscribedText: 
+  ReliefScale: 1
 --- !u!1 &5577701370484972855
 GameObject:
   m_ObjectHideFlags: 0
@@ -2524,6 +2603,7 @@ GameObject:
   - component: {fileID: 1896747192967626468}
   - component: {fileID: 2200580076507099528}
   - component: {fileID: 3355686106309688148}
+  - component: {fileID: 3995606733205530149}
   m_Layer: 0
   m_Name: Live serif heading
   m_TagString: Untagged
@@ -2592,6 +2672,21 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: Before You Publish
+--- !u!114 &3995606733205530149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6183512717466685554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7c94f2003a10f24590a16f468049a9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  Gilt: 1
+  TitleRelief: {fileID: 1819748650633959019}
+  Depth: 1
 --- !u!1 &6431935021908446717
 GameObject:
   m_ObjectHideFlags: 0

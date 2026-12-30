@@ -54,14 +54,18 @@ namespace Altaius.Demo02.Presenter
             if(!Active)return;
             try
             {
-                lease?.Apply();AcceptOwnedAuthorityChange();
-                if(source.Digest!=digest||S.AttemptId!=AttemptId||S.Mode!=SessionMode.Presenter||S.Task.Digest!=taskDigest||S.Rubric.Digest!=rubricDigest||S.WorldRevision!=world||UI.NativeSurfaceIdentity!=identity)
+                lease?.Apply();
+                // One consistent read for this guard. Never reuse it after a UI
+                // action, across frames or when capturing the next checkpoint.
+                var state=S;
+                AcceptOwnedAuthorityChange(state);
+                if(source.Digest!=digest||state.AttemptId!=AttemptId||state.Mode!=SessionMode.Presenter||state.Task.Digest!=taskDigest||state.Rubric.Digest!=rubricDigest||state.WorldRevision!=world||UI.NativeSurfaceIdentity!=identity)
                     throw new InvalidOperationException(E.Get("presenterrunner.tick.tick.message.the.authored.sequence.document.attempt.or","The authored sequence, document, attempt or native surface changed. Walkthrough stopped safely."));
                 if(typingField&&typingField.text!=fieldExpected)throw new InvalidOperationException(E.Get("presenterrunner.tick.tick.message.the.automated.native.draft.changed.outside","The automated native draft changed outside its input driver."));
                 if(Game.IsComposing){Pause();return;}if(Paused||Completed){Game.DriveMovement(Vector2.zero);return;}
                 var displacement=Game.Motor.transform.position-lastPosition;displacement.y=0;TravelledMetres+=displacement.magnitude;lastPosition=Game.Motor.transform.position;
                 PresentedSeconds+=Mathf.Max(0,deltaTime);var step=CurrentStep;if(step==null){Completed=true;Game.DriveMovement(Vector2.zero);RefreshDock();return;}
-                if(step.TaskVersion>0&&S.Task.Version!=step.TaskVersion||step.RubricVersion>0&&S.Rubric.Version!=step.RubricVersion)throw new InvalidOperationException(E.Get("presenterrunner.tick.tick.message.the.presenter.step.s.required.version","The presenter step's required version guard changed."));
+                if(step.TaskVersion>0&&state.Task.Version!=step.TaskVersion||step.RubricVersion>0&&state.Rubric.Version!=step.RubricVersion)throw new InvalidOperationException(E.Get("presenterrunner.tick.tick.message.the.presenter.step.s.required.version","The presenter step's required version guard changed."));
                 float dt=Mathf.Max(0,deltaTime)*Mathf.Max(.1f,frozen.Pace);
                 // Finish queued gestures before closing the desk and releasing its station.
                 if(!entered&&!direct&&step.Kind==PresenterStepKind.MoveStation&&Game.ActiveStation)
@@ -148,12 +152,12 @@ namespace Altaius.Demo02.Presenter
             if(condition=="conversation"){var reply=UI.Lifecycle.Conversation.History.LastOrDefault();return reply!=null&&(reply.State==ReplyState.Shown||reply.State==ReplyState.Unavailable);}
             throw new InvalidOperationException(E.Format("presenterrunner.ready.ready.message.unknown.presenter.guard","Unknown presenter guard: {condition}","condition",condition));
         }
-        void AcceptOwnedAuthorityChange()
+        void AcceptOwnedAuthorityChange(SessionSnapshot state)
         {
-            if(S.WorldRevision==world)return;
-            var receipt=authority?.Receipt;if(authority?.Displayed==true&&receipt?.Status==ReceiptStatus.Accepted&&receipt.BeforeRevision==world&&receipt.AfterRevision==S.WorldRevision&&S.Task.Digest==taskDigest&&S.Rubric.Digest==rubricDigest)world=S.WorldRevision;
+            if(state.WorldRevision==world)return;
+            var receipt=authority?.Receipt;if(authority?.Displayed==true&&receipt?.Status==ReceiptStatus.Accepted&&receipt.BeforeRevision==world&&receipt.AfterRevision==state.WorldRevision&&state.Task.Digest==taskDigest&&state.Rubric.Digest==rubricDigest)world=state.WorldRevision;
         }
-        void Checkpoint(){identity=UI.NativeSurfaceIdentity;world=S.WorldRevision;taskDigest=S.Task.Digest;rubricDigest=S.Rubric.Digest;}
+        void Checkpoint(){var state=S;identity=UI.NativeSurfaceIdentity;world=state.WorldRevision;taskDigest=state.Task.Digest;rubricDigest=state.Rubric.Digest;}
         void CloseWorkspace(){UI.Workbench.CloseWindow();UI.CloseSurface(false);Game.DriveMovement(Vector2.zero);EventSystem.current?.SetSelectedGameObject(null);}
         void ResetStep(){entered=actionDone=false;elapsed=typed=phraseWait=0;typingField=null;fieldExpected=null;route=null;}
         public void Pause(){if(!Active||Paused)return;Paused=true;Game.DriveMovement(Vector2.zero);UI.Lifecycle.Pause(true);RefreshDock();}
@@ -206,8 +210,21 @@ namespace Altaius.Demo02.Presenter
             if(n<183)return E.Get("tour.phase.183","Review what happened and why");
             return CurrentStep.Label;
         }
+        int displayedStep=-1,displayedEpoch=-1;
+        bool displayedPause,displayedComplete,displayedCaption,displayedPanel,displayedTyping;
         void RefreshDock()
         {
+            // Dwell and typing frames keep their native UI geometry. Reflow on
+            // a different step, owner, visible state, caption or canvas size.
+            var width=((RectTransform)UI.Workbench.HudHeader.parent).rect.width;
+            bool typing=typingField!=null;
+            if(displayedEpoch==epoch && displayedStep==StepIndex && displayedPause==Paused &&
+               displayedComplete==Completed && displayedCaption==showCommentary &&
+               displayedPanel==UI.IsOpen && displayedTyping==typing &&
+               dockScale==UI.Workbench.TextScale && dockCanvasWidth==width)return;
+            displayedEpoch=epoch;displayedStep=StepIndex;displayedPause=Paused;
+            displayedComplete=Completed;displayedCaption=showCommentary;
+            displayedPanel=UI.IsOpen;displayedTyping=typing;
             LayoutDock();
             if(Status)
             {
@@ -218,13 +235,17 @@ namespace Altaius.Demo02.Presenter
                     E.Get("walkthrough.label","Walkthrough")+"   /   "+caption+"\n"+disclosure;
             }
             if(PauseButton)PauseButton.GetComponentInChildren<Text>().text=((Paused)?E.Get("presenterrunner.refreshdock.assign.text.resume.resume","Resume"):E.Get("presenter.pause","Pause"));
-            if(Commentary){bool shown=showCommentary&&!string.IsNullOrEmpty(CurrentStep?.BuyerCommentary)&&typingField==null&&!UI.IsOpen;Commentary.gameObject.SetActive(shown);var backing=Commentary.GetComponent<PresenterCaptionBacking>();if(backing&&backing.Backing)backing.Backing.SetActive(shown);Commentary.text=E.Format("presenterrunner.refreshdock.assign.commentary.text.buyer.commentary","Buyer commentary\n{currentstep_buyercommentary}","currentstep_buyercommentary",CurrentStep?.BuyerCommentary);}
+            if(Commentary){bool shown=showCommentary&&!string.IsNullOrEmpty(CurrentStep?.BuyerCommentary)&&typingField==null&&!UI.IsOpen;Commentary.gameObject.SetActive(shown);var backing=Commentary.GetComponent<PresenterCaptionBacking>();if(backing&&backing.Backing)backing.Backing.SetActive(shown);Commentary.text=E.Format("presenterrunner.refreshdock.assign.commentary.text.buyer.commentary","Buyer commentary\n{currentstep_buyercommentary}","currentstep_buyercommentary",CurrentStep?.BuyerCommentary);
+                var caption=Commentary.rectTransform;
+                caption.sizeDelta=new Vector2(caption.sizeDelta.x,Mathf.Max(48,Commentary.preferredHeight+8));
+                Commentary.GetComponent<PresenterCaptionBacking>()?.Fit();
+            }
         }
         void LayoutDock()
         {
             if(!Dock||!Status)return;var rect=(RectTransform)Dock.transform;bool panel=UI.IsOpen,large=UI.Workbench.TextScale>1;float scale=UI.Workbench.TextScale;
             dockScale=scale;dockCanvasWidth=((RectTransform)UI.Workbench.HudHeader.parent).rect.width;float left=Mathf.Max(large?.56f:.30f,(UI.Workbench.LeenaDock.anchoredPosition.x+UI.Workbench.LeenaDock.rect.width+16)/dockCanvasWidth);
-            if(Commentary){Commentary.fontSize=Mathf.RoundToInt(13*scale);Commentary.horizontalOverflow=HorizontalWrapMode.Wrap;Commentary.verticalOverflow=VerticalWrapMode.Overflow;var caption=Commentary.rectTransform;caption.anchorMin=caption.anchorMax=caption.pivot=new Vector2(0,1);caption.anchoredPosition=new Vector2(24,large?-182:-76);caption.sizeDelta=new Vector2(large?Mathf.Min(570,dockCanvasWidth-48):310,0);caption.sizeDelta=new Vector2(caption.sizeDelta.x,Mathf.Max(48,Commentary.preferredHeight+8));Commentary.GetComponent<PresenterCaptionBacking>()?.Fit();}
+            if(Commentary){Commentary.fontSize=Mathf.RoundToInt(13*scale);Commentary.horizontalOverflow=HorizontalWrapMode.Wrap;Commentary.verticalOverflow=VerticalWrapMode.Overflow;var caption=Commentary.rectTransform;caption.anchorMin=caption.anchorMax=caption.pivot=new Vector2(0,1);caption.anchoredPosition=new Vector2(24,large?-182:-76);caption.sizeDelta=new Vector2(large?Mathf.Min(570,dockCanvasWidth-48):310,caption.sizeDelta.y);Commentary.GetComponent<PresenterCaptionBacking>()?.Fit();}
             var controls=new[]{PauseButton,CancelButton,ResetButton,ExitButton,CommentaryButton};
             rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(1,0);rect.anchoredPosition=new Vector2(-14,12);rect.sizeDelta=new Vector2(large?Mathf.Min(640,dockCanvasWidth-370):452,large?128+64*scale:91);
             float width=rect.rect.width-20;Place(Status.rectTransform,10,6,width,large?96:42);Status.fontSize=Mathf.RoundToInt(12*scale);

@@ -43,6 +43,16 @@ namespace Altaius.Demo02.Tests
             Assert.That(decision.RequestedCommand,Is.TypeOf<DecideReview>());Assert.That(decision.Provenance,Does.Contain(synthetic?"exact synthetic pair":"exact requested pair"));
             Assert.That(decision.Provenance,Does.Not.Contain("No live service or semantic approval"));Assert.That(authority.Acknowledge(decision),Is.True);
             Assert.That(s.Snapshot.CurrentApproval!=null,Is.EqualTo(synthetic));
+            var recorded=(DecideReview)decision.RequestedCommand;
+            var summary=ReceiptCopy.DecisionSummary(recorded,mode);
+            if(synthetic)
+            {
+                Assert.That(summary,Does.Contain("Synthetic authored scenario"));
+                Assert.That(summary,Does.Contain("Only the explicit authored pair."));
+                Assert.That(summary,Does.Not.Contain("explicit-test"));
+                Assert.That(recorded.Reason,Does.Contain("explicit-test"));
+            }
+            else Assert.That(summary,Is.EqualTo(recorded.Reason));
         }
         [Test]public void SoftWrapPreservesEveryOriginalCharacterAndExplicitLineBreak()
         {

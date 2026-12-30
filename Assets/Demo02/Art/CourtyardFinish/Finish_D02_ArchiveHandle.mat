@@ -27,13 +27,20 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _WearField:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Age: 0.84
     - _Cull: 2
     - _Cutoff: 0.5
+    - _Daylight: 0
+    - _ExposureZone: 0
     - _Finish: 7
     m_Colors:
-    - _BaseColor: {r: 0.17184404, g: 0.234795, b: 0.2716997, a: 1}
+    - _BaseColor: {r: 0.69411767, g: 0.4745098, b: 0.20392157, a: 1}
     - _Rows: {r: 0.357, g: 0.131, b: 0.01, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

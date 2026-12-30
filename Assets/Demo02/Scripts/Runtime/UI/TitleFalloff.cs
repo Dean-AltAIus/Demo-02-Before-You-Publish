@@ -17,9 +17,9 @@ namespace Altaius.Demo02.UI
             {
                 float t=i/32f,x=r.xMin+r.width*t,v=row/14f;
                 var tint=graphic.color;
-                float focus=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.03f,.17f,Mathf.Abs(v-.73f)));
-                float stop=Mathf.Lerp(Inner,.62f,focus);
-                tint.a=Mathf.Lerp(tint.a,.986f,focus)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(stop,1,t)));
+                float edge=Mathf.Abs(v-.5f)*2;
+                float falloff=Mathf.SmoothStep(0,1,Mathf.InverseLerp(Mathf.Lerp(.57f,.79f,Inner),1,t));
+                tint=new Color(.038f,.029f,.031f,(.882f+.075f*edge*edge)*(1-falloff));
                 mesh.AddVert(new Vector3(x,r.yMin+r.height*v,0),tint,Vector2.zero);
                 if(i==0||row==0)continue;
                 int a=row*33+i;

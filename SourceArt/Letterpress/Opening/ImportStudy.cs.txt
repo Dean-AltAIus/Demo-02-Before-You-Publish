@@ -1,0 +1,47 @@
+if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
+    return "Wait for Edit Mode";
+var input="SourceArt/Letterpress/Opening/";
+var dir="Assets/Demo02/Art/UI/";
+if(!AssetDatabase.IsValidFolder(dir)) return "Missing Demo 02 interface directory";
+Func<string,float,float,float,Mesh> read=(key,x,y,u)=>{
+using(var f=new System.IO.BinaryReader(System.IO.File.OpenRead(input+key+".bin")))
+{
+
+var n=f.ReadInt32();
+if(n>60000||n<3)throw new Exception("sizes");
+var vs=new Vector3[n];
+var cs=new Color32[n];
+for(int i=0; i<n; i++)
+{
+vs[i]=new Vector3((f.ReadSingle()-x)*u,(y-f.ReadSingle())*u,-f.ReadSingle()*u);
+cs[i]=new Color32(f.ReadByte(),f.ReadByte(),f.ReadByte(),f.ReadByte());
+}
+var length=f.ReadInt32();
+var ix=new int[length];
+for(int i=0; i<length; i+=3)
+{
+int a=f.ReadInt32(),b=f.ReadInt32(),c=f.ReadInt32();
+bool rev=Vector3.Cross(vs[b]-vs[a],vs[c]-vs[a]).z>0;
+ix[i]=a;
+ix[i+1]=rev?c:b;
+ix[i+2]=rev?b:c;
+}
+if(f.BaseStream.Position!=f.BaseStream.Length)throw new Exception("extra byte");
+
+var m=new Mesh{name="Aureate"+key,vertices=vs,colors32=cs,triangles=ix};
+m.RecalculateNormals();
+m.RecalculateBounds();
+return m;
+}};
+
+var pieces=new[]{read("Crest",1085.5f,195,.192f),read("Lettering",0,96,.199f),read("Ruby",0,0,.199f)};
+
+
+var paths=new List<string>();
+foreach(var m in pieces)
+{
+    string file=AssetDatabase.GenerateUniqueAssetPath(dir+m.name+" Study.asset");
+    AssetDatabase.CreateAsset(m,file);
+    paths.Add(file);
+}
+return paths.ToArray();

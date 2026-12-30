@@ -32,6 +32,19 @@ namespace Altaius.Demo02.Presentation
                 "readset",string.Join("\n",e.Readset.Select(p=>p.Key+" = "+p.Value)),"sources",string.Join("\n",e.SourceRefs.Where(p=>p!=null).Select(p=>p.SourceId+" / "+p.Version+" / "+p.PassageId+" / "+p.Sha256)));
         }
         public static string Pair(DocumentPair pair)=>pair==null?E.Get("pair.unavailable","Exact pair unavailable"):E.Format("pair.label","Task {task} / Rubric {rubric}","task",pair.TaskVersion,"rubric",pair.RubricVersion);
+        // The immutable receipt keeps the exact authored reason, including its
+        // scenario key. Only the summary of a presenter decision is condensed.
+        const string PresenterPrefix="Synthetic authored scenario ";
+        public static string DecisionSummary(DecideReview decision,SessionMode mode)
+        {
+            var reason=decision.Reason;
+            if(mode!=SessionMode.Presenter || string.IsNullOrEmpty(reason) ||
+               !reason.StartsWith(PresenterPrefix,StringComparison.Ordinal))return reason;
+            int end=reason.IndexOf(": ",PresenterPrefix.Length,StringComparison.Ordinal);
+            if(end<=PresenterPrefix.Length || end+2>=reason.Length)return reason;
+            return E.Format("localauthority.preparepresenterdecision.scope.requestid.body.synthetic.authored.scenario",
+                "Synthetic authored scenario: {authoredreason}","authoredreason",reason.Substring(end+2));
+        }
         public static ReceiptWords Describe(CommandReceipt receipt,ReceiptContext context,SessionSnapshot current)
         {
             if(context==null||receipt.RequestId!=context.RequestId)throw new InvalidOperationException("Receipt context does not match the original request.");
@@ -64,7 +77,7 @@ namespace Altaius.Demo02.Presentation
                 return new ReceiptWords(E.Get("receipt.schedule.unavailable.heading","Review time unavailable"),E.Format("receipt.schedule.unavailable.body","A review slot for {pair} was unavailable. No time slot or approval was recorded.","pair",pair));
             }
             if(command is DecideReview decision)
-                return new ReceiptWords(decision.Decision==ReviewDecision.Approved?E.Get("receipt.review.approved.heading","Requested pair approved"):E.Get("receipt.review.returned.heading","Requested pair returned"),E.Format("receipt.review.decision.body","This decision applies to {pair}.\n{reason}","pair",pair,"reason",decision.Reason));
+                return new ReceiptWords(decision.Decision==ReviewDecision.Approved?E.Get("receipt.review.approved.heading","Requested pair approved"):E.Get("receipt.review.returned.heading","Requested pair returned"),E.Format("receipt.review.decision.body","This decision applies to {pair}.\n{reason}","pair",pair,"reason",DecisionSummary(decision,current.Mode)));
             if(command is RequestRelease)return new ReceiptWords(E.Get("receipt.release.heading","Release recorded"),E.Format("receipt.release.body","Publication was accepted for the exact approved {pair}. This release is retained in the read-only history.","pair",pair));
             if(command is RequestHold)return new ReceiptWords(E.Get("receipt.hold.request.heading","Hold proposed"),E.Format("receipt.hold.request.body","The hold proposal for {pair} was recorded. Owner acceptance is still separate. Publication has not been approved.","pair",pair));
             if(command is AcceptHold hold)return new ReceiptWords(hold.ConfirmedSelfCommitment?E.Get("receipt.hold.self.heading","Your commitment recorded"):E.Get("receipt.hold.owner.heading","Owner response recorded"),E.Format("receipt.hold.accept.body","The response concerns {pair}. Inspect the actual hold state and its owner, time and next action. A hold is not publication approval.","pair",pair));

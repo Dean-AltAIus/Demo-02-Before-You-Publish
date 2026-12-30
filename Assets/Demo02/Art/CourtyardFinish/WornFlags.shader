@@ -11,6 +11,15 @@ Shader "Altaius/Demo02/Worn flags" {
  }
  SubShader{
  Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
+ // The opaque auxiliary passes use URP's own vertex and fragment paths.
+ // Keep their material layout identical to the forward pass for SRP batching.
+ HLSLINCLUDE
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ CBUFFER_START(UnityPerMaterial)
+ float4 _BaseMap_ST,_BaseColor,_Rows;
+ float _Moss,_Bed;
+ CBUFFER_END
+ ENDHLSL
  Pass{
  Tags{"LightMode"="UniversalForwardOnly"}
  HLSLPROGRAM
@@ -23,10 +32,6 @@ Shader "Altaius/Demo02/Worn flags" {
  #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  TEXTURE2D(_Strata);SAMPLER(sampler_Strata);
- CBUFFER_START(UnityPerMaterial)
- float4 _BaseMap_ST,_BaseColor,_Rows;
- float _Moss,_Bed;
- CBUFFER_END
  struct V{float4 pos:SV_POSITION;float3 ws:TEXCOORD0;float3 n:TEXCOORD1;float2 tile:TEXCOORD2;half fog:TEXCOORD3;float4 aux:TEXCOORD4;float4 cut:TEXCOORD5;};
  V vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0,float4 aux:COLOR){
  V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);o.tile=uv;o.aux=aux;
@@ -136,7 +141,9 @@ Shader "Altaius/Demo02/Worn flags" {
      base*=lerp(1.,occlusion,influence);
      Light sun=GetMainLight(TransformWorldToShadowCoord(i.ws));
      float3 sky=SampleSH(n)*.78+float3(.055,.052,.055);
-     float3 lighting=sky+sun.color*saturate(dot(n,sun.direction))*(.04+.96*sun.shadowAttenuation);
+     float exposure=saturate(sun.shadowAttenuation);
+     sky*=lerp(float3(.76,.82,.96),float3(1.02,1.01,1.),exposure);
+     float3 lighting=sky+sun.color*float3(1.17,1.105,1.025)*saturate(dot(n,sun.direction))*(.04+.96*exposure);
      lighting+=(_Bed*.58+rim)*float3(.35,.292,.21);
      float3 view=GetWorldSpaceNormalizeViewDir(i.ws);
      float polish=saturate(.19+.36*hue+.42*damp+.28*grain-.53*wear+.17*mineral);
@@ -156,8 +163,51 @@ Shader "Altaius/Demo02/Worn flags" {
  }
  ENDHLSL
  }
- UsePass "Universal Render Pipeline/Lit/ShadowCaster"
- UsePass "Universal Render Pipeline/Lit/DepthOnly"
- UsePass "Universal Render Pipeline/Lit/DepthNormals"
+ Pass
+ {
+     Name "ShadowCaster"
+     Tags { "LightMode"="ShadowCaster" }
+     ZWrite On Cull [_Cull] ZTest LEqual ColorMask 0
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex ShadowPassVertex
+     #pragma fragment ShadowPassFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthOnly"
+     Tags { "LightMode"="DepthOnly" }
+     ZWrite On Cull [_Cull] ColorMask R
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthOnlyVertex
+     #pragma fragment DepthOnlyFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthNormals"
+     Tags { "LightMode"="DepthNormals" }
+     ZWrite On Cull [_Cull]
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthNormalsVertex
+     #pragma fragment DepthNormalsFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+     #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+     ENDHLSL
+ }
  }
 }

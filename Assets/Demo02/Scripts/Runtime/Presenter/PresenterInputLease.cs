@@ -12,6 +12,7 @@ namespace Altaius.Demo02.Presenter
         readonly PresentationView ui;readonly EventSystem events;readonly bool navigation;readonly CanvasGroup canvas;
         readonly bool raycasts,added;readonly Dictionary<InputField,bool> fields=new Dictionary<InputField,bool>();
         readonly bool contextVisible,textSizeVisible;
+        readonly List<InputField> currentFields=new List<InputField>();
         readonly List<GameObject> hiddenNavigation=new List<GameObject>();
         bool disposed;
         public PresenterInputLease(PresentationView ui)
@@ -27,7 +28,8 @@ namespace Altaius.Demo02.Presenter
         {
             if(disposed)return;if(events)events.sendNavigationEvents=false;canvas.blocksRaycasts=false;
             if(ui.Workbench.TextScale>1){if(ui.Workbench.MarkContextButton)ui.Workbench.MarkContextButton.gameObject.SetActive(false);if(ui.Workbench.WorkspaceTextSizeButton)ui.Workbench.WorkspaceTextSizeButton.gameObject.SetActive(false);}
-            foreach(var field in canvas.GetComponentsInChildren<InputField>(true))
+            canvas.GetComponentsInChildren(true,currentFields);
+            foreach(var field in currentFields)
             {if(!fields.ContainsKey(field))fields.Add(field,field.readOnly);field.readOnly=true;}
         }
         public void Dispose()

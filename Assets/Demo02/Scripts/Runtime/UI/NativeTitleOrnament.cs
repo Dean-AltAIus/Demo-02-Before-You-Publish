@@ -23,11 +23,62 @@ namespace Altaius.Demo02.UI
         static Vector2 P(float x, float y) => new Vector2(x, y);
         Vector2 At(Vector2 p) => origin + axisX * p.x + axisY * p.y;
 
+        // Gilded title. The book, rule and inscription are separate editable
+        // reliefs in canvas units. Keep the text as the source of the heading.
+        public Mesh Relief;
+        public Mesh Inscription;
+        public Text Heading;
+        public string InscribedText;
+        [Range(.75f,1.2f)] public float ReliefScale=1;
+        public bool ShowsInscription => Inscription && Heading && Heading.text==InscribedText && isActiveAndEnabled;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            if(Heading) Heading.RegisterDirtyVerticesCallback(SetVerticesDirty);
+        }
+
+        protected override void OnDisable()
+        {
+            if(Heading) Heading.UnregisterDirtyVerticesCallback(SetVerticesDirty);
+            base.OnDisable();
+        }
+
+        void Stamp(VertexHelper vh, Mesh art, Vector2 center, float scale)
+        {
+            var positions=art.vertices;
+            var shades=art.colors32;
+            var indices=art.triangles;
+            int start=vh.currentVertCount;
+            Color tint=color;
+            for(int i=0;i<positions.Length;i++)
+            {
+                var p=positions[i]*scale;
+                vh.AddVert(new Vector3(center.x+p.x,center.y+p.y,p.z),
+                    (Color)shades[i]*tint,Vector2.zero);
+            }
+            for(int i=0;i<indices.Length;i+=3)
+                vh.AddTriangle(start+indices[i],start+indices[i+1],start+indices[i+2]);
+        }
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
             Rect r = GetPixelAdjustedRect();
             if (r.width <= 0 || r.height <= 0) return;
+            if(Relief && Kind==TitleOrnamentKind.BookLaurel)
+            {
+                Stamp(vh,Relief,r.center,ReliefScale*r.height/64);
+                return;
+            }
+            if(Relief && Kind==TitleOrnamentKind.Cartouche)
+            {
+                float scale=Mathf.Min(r.width/462,r.height/142);
+                Stamp(vh,Relief,new Vector2(r.center.x,r.yMin+15*scale),scale*ReliefScale);
+                if(ShowsInscription)
+                    Stamp(vh,Inscription,new Vector2(r.center.x,r.yMax-85*scale),scale*ReliefScale);
+                return;
+            }
             mesh = vh;
             if (Kind == TitleOrnamentKind.ViewBorder)
             {
@@ -57,7 +108,7 @@ namespace Altaius.Demo02.UI
                 for (int side = -1; side <= 1; side += 2)
                 {
                     axisX = Vector2.right * (side * unit);
-                    if (book) Wreath();
+                    if (book) { axisX *= 1.43f; Wreath(); }
                     else Scrollwork();
                 }
                 if (book)
@@ -196,29 +247,10 @@ namespace Altaius.Demo02.UI
 
         void Scrollwork()
         {
-            // Companion flourishes sit outside the wreath and above the title.
-            Curve(P(50,47),P(54,48),P(56,41),P(51,41),1.25f,1.55f);
-            Curve(P(51,41),P(43,41),P(44,51),P(52,51),1.55f,2);
-            Curve(P(52,51),P(64,51),P(72,33),P(79,43),2,1.8f);
-            Curve(P(79,43),P(83,51),P(72,52),P(74,46),1.8f,1.1f);
-            Curve(P(55,51),P(70,50),P(72,35),P(85,43),1,.2f);
-            Curve(P(77,49),P(81,50),P(88,41),P(91,49),1.2f,.45f);
-            Leaf(P(69,41),P(60,39),1.95f,-1.5f);
-            Spark(P(63,36),2.6f);
-
-            // Lower rule and suspended garnet. Keep all shoulders below y=114.
-            Curve(P(4,121),P(9,128),P(17,122),P(14,119),1.4f,1.6f);
-            Curve(P(14,119),P(11,115),P(5,119),P(7,125),1.6f,1.85f);
-            Curve(P(7,125),P(12,137),P(21,119),P(29,124),1.85f,1.6f);
-            Curve(P(29,124),P(36,130),P(23,135),P(26,128),1.6f,.96f);
-            Curve(P(9,129),P(20,134),P(23,111),P(39,120),1,1.8f);
-            Curve(P(39,120),P(49,126),P(39,132),P(37,127),1.8f,1.4f);
-            Curve(P(37,127),P(36,125),P(38,123),P(40,125),1.4f,.8f);
-            Curve(P(34,118),P(47,119),P(54,132),P(60,124),1.1f,1.8f);
-            Curve(P(60,124),P(64,119),P(55,117),P(56,122),1.8f,1.1f);
-            Leaf(P(60,124),P(69,123),1.8f,-1.6f);
-            Curve(P(69,123),P(95,123),P(137,123),P(161,123),1.42f,.12f);
-            Spark(P(64,123),1.6f);
+            // A hairline travelling outwards from the garnet.
+            Curve(P(9,128),P(24,128),P(104,128),P(157,128),1.36f,.15f);
+            Leaf(P(10,128),P(17,128),1.56f,0);
+            Spark(P(12,128),1.65f);
         }
 
         void Jewel(Vector2 p, float rx, float ry)

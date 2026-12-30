@@ -9,6 +9,15 @@ Shader "Altaius/Demo02/Court limestone" {
  }
  SubShader{
  Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
+ // The opaque auxiliary passes use URP's own vertex and fragment paths.
+ // Keep their material layout identical to the forward pass for SRP batching.
+ HLSLINCLUDE
+ #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+ CBUFFER_START(UnityPerMaterial)
+ float4 _BaseMap_ST,_BaseColor,_Rows;
+ float _Moss;
+ CBUFFER_END
+ ENDHLSL
  Pass{
  Tags{"LightMode"="UniversalForwardOnly"}
  HLSLPROGRAM
@@ -21,10 +30,6 @@ Shader "Altaius/Demo02/Court limestone" {
  #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  TEXTURE2D(_BaseMap);SAMPLER(sampler_BaseMap);
- CBUFFER_START(UnityPerMaterial)
- float4 _BaseMap_ST,_BaseColor,_Rows;
- float _Moss;
- CBUFFER_END
  struct V{float4 pos:SV_POSITION;float3 ws:TEXCOORD0;float3 n:TEXCOORD1;float2 tile:TEXCOORD2;half fog:TEXCOORD3;};
  V vert(float3 p:POSITION,float3 n:NORMAL){
  V o;o.ws=TransformObjectToWorld(p);o.pos=TransformWorldToHClip(o.ws);o.tile=p.xy;
@@ -121,8 +126,51 @@ Shader "Altaius/Demo02/Court limestone" {
  }
  ENDHLSL
  }
- UsePass "Universal Render Pipeline/Lit/ShadowCaster"
- UsePass "Universal Render Pipeline/Lit/DepthOnly"
- UsePass "Universal Render Pipeline/Lit/DepthNormals"
+ Pass
+ {
+     Name "ShadowCaster"
+     Tags { "LightMode"="ShadowCaster" }
+     ZWrite On Cull [_Cull] ZTest LEqual ColorMask 0
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex ShadowPassVertex
+     #pragma fragment ShadowPassFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthOnly"
+     Tags { "LightMode"="DepthOnly" }
+     ZWrite On Cull [_Cull] ColorMask R
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthOnlyVertex
+     #pragma fragment DepthOnlyFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+     ENDHLSL
+ }
+ Pass
+ {
+     Name "DepthNormals"
+     Tags { "LightMode"="DepthNormals" }
+     ZWrite On Cull [_Cull]
+     HLSLPROGRAM
+     #pragma target 3.5
+     #pragma vertex DepthNormalsVertex
+     #pragma fragment DepthNormalsFragment
+     #pragma multi_compile_instancing
+     #pragma multi_compile _ LOD_FADE_CROSSFADE
+     #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+     #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+     #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+     ENDHLSL
+ }
  }
 }

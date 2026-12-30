@@ -23,6 +23,7 @@ Shader "Altaius/Demo02/College grove"
         // Global only. An unset value leaves the authored planting still.
         // x is continuous unscaled time in seconds, y is the motion setting.
         float4 _CollegeAir;
+        float4 _ArcadeSun;
 
         struct GroveVertex
         {
@@ -73,9 +74,14 @@ Shader "Altaius/Demo02/College grove"
             // TEXCOORD2.y runs from petiole to tip. Only blade vertices
             // receive this second response, shared across the folded rails.
             float tip = saturate(v.blade.y) * step(0.00001, v.blade.z);
-            float flutter = sin(6.037*t - 3.54*along + 2.02*across
-                              + 1.58*p.y + 5.7*v.blade.z + 1.71*curl);
-            float flex = freeStem * tip * tip * gust * (0.72*flutter + 0.28*curl);
+            // Whole crowns without blade rails only use the shared bend.
+            float flex = 0;
+            UNITY_BRANCH if (tip > 0)
+            {
+                float flutter = sin(6.037*t - 3.54*along + 2.02*across
+                                  + 1.58*p.y + 5.7*v.blade.z + 1.71*curl);
+                flex = freeStem * tip * tip * gust * (0.72*flutter + 0.28*curl);
+            }
             p.xz += wind * (bend + 0.006*flex) + side * lateral;
             p.y += 0.15*bend + 0.011*flex;
             float3 axis = float3(side.x, 0.0, side.y);
@@ -244,9 +250,32 @@ Shader "Altaius/Demo02/College grove"
                 half exposure=smoothstep(1.2,4.2,i.positionWS.y);
                 half grazing=1.-saturate(dot(n,view));
                 half crown=saturate(.46+.54*n.y);
-                half scatterLight=exposure*(.25+.62*crown+.62*grazing*grazing);
+                half openSky = saturate(sun.shadowAttenuation*directAO);
+                half edgeLight = grazing*grazing;
+                half scatterLight=exposure*(.13+.45*crown+.58*edgeLight)*(.48+.99*openSky);
+                // Cool reflected sky under the lower canopy and warm thin leaves
+                // against the sun. Preserve the actual wind-deformed shadow.
+                colour*=lerp(half3(.76,.83,.97),half3(1.12,1.04,.95),openSky);
+                colour+=exposure*edgeLight*openSky*half3(.145,.087,.024);
                 colour+=albedo*scatterLight*half3(.72,.52,.24);
                 colour+=scatterLight*half3(.043,.029,.010)*grazing;
+                // Low sun through the upper crown. Use each folded leaf's
+                // deformed normal and the live light map to break up the glint.
+                UNITY_BRANCH if(_ArcadeSun.w>.5)
+                {
+                    float alignment=saturate(dot(-view,_ArcadeSun.xyz));
+                    // Individual sunward blades transmit light. Keep depth in the overlaps.
+                    float nearSun=exp2((alignment-1.)*115.);
+                    float pin=exp2((alignment-1.)*565.);
+                    float bladeGlow=(.18+.82*abs(dot(n,_ArcadeSun.xyz)))*(.33+.67*openSky);
+                    float thin=1.-saturate(_Bark);
+                    colour*=lerp(half3(.76,.84,.89),half3(1.,.96,.88),openSky);
+                    colour*=lerp(1.,.74+.26*openSky,thin);
+                    float through=thin*bladeGlow*(.26+.74*exposure);
+                    colour+=nearSun*through*half3(1.51,.92,.14);
+                    colour+=pin*through*(.14+.86*openSky)*half3(4.45,2.26,.51);
+                    colour+=pin*half3(.064,.044,.013);
+                }
                 return half4(MixFog(colour,i.localAndFog.w),1);
             }
             ENDHLSL
@@ -313,10 +342,20 @@ Shader "Altaius/Demo02/College grove"
             Tags { "LightMode"="DepthNormalsOnly" }
             HLSLPROGRAM
             #pragma target 3.5
-            #pragma vertex GroveVert
+            #pragma vertex GroveNormalsVert
             #pragma fragment GroveNormalsFrag
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
-            half4 GroveNormalsFrag(GroveSurface i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
+            struct NormalData { float4 clip : SV_POSITION; half3 normalWS : TEXCOORD0; };
+            NormalData GroveNormalsVert(GroveVertex v)
+            {
+                NormalData o;
+                float3 p, n;
+                GrovePose(v,p,n);
+                o.clip=TransformWorldToHClip(p);
+                o.normalWS=n;
+                return o;
+            }
+            half4 GroveNormalsFrag(NormalData i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
             {
                 float3 n = normalize(i.normalWS) * IS_FRONT_VFACE(face,1.0,-1.0);
                 #if defined(_GBUFFER_NORMALS_OCT)

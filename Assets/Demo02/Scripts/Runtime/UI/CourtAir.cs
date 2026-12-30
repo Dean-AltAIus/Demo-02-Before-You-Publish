@@ -21,11 +21,13 @@ namespace Altaius.Demo02.UI
         void LateUpdate()
         {
             bool still=!UI || UI.Applied?.ReducedMotion==true;
-            if(!still && UI.Lifecycle?.Paused==true && UI.SurfaceId!="title")return;
-            if(!still)seconds+=Mathf.Min(.1f,Time.unscaledDeltaTime);
+            // Keep both the flag transforms and the shader phase fixed during
+            // reduced motion. Resetting the wind amplitude jerks the canopy.
+            if(still || (UI.Lifecycle?.Paused==true && UI.SurfaceId!="title"))return;
+            seconds+=Mathf.Min(.1f,Time.unscaledDeltaTime);
             float t=seconds;
             float gust=.68f+.19f*Mathf.Sin(t*.77f)+.13f*Mathf.Sin(t*.411f+1.2f);
-            float amplitude=still?0:Strength*gust;
+            float amplitude=Strength*gust;
             Shader.SetGlobalVector(Air,new Vector4(t,amplitude,0,0));
             for(int i=0;i<rest.Length;i++)
             {

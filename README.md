@@ -37,4 +37,24 @@ ChatGPT Sound, 29 December 2026. The soundstage prefab in CourtyardFinish uses t
 * Limestone1.wav through Limestone6.wav are mono step variations tied to distance travelled.
 * Folio.wav and Page.wav accompany documents. Nib.wav, Close.wav, Latch.wav and Select.wav cover writing, closing, archive access and control focus.
 
-The one shots are trimmed, faded and peak matched. Channel levels and stride can be adjusted on CampusSoundstage. Master volume and silent mode apply to the whole mix.
+The one shots are trimmed and faded. The page turn starts 445 ms earlier after trimming silence. Four of the six limestone steps have individual gain adjustments between -1.9 and +0.7 dB to balance their attacks. Channel levels and stride can be adjusted on CampusSoundstage. Master volume and silent mode apply to the whole mix.
+
+## Music
+
+ChatGPT Sound, 30 December 2026. Original instrumental recordings for this demo. The saved soundstage uses the following stereo files in `Assets/Demo02/Audio/Study`.
+
+* **First Light** (`FirstLight.wav`) plays on the title and its submenus. The 60.8 second chamber theme has a softened entry and tail. A pause between performances lets the courtyard come through. Starting practice or the walkthrough fades it out.
+* **Afterword** (`Afterword.wav`) is a 10.25 second closing excerpt from the same recording, with a separate fade and gain. It plays when the debrief opens and carries no approval or scoring meaning.
+
+## Study sound and Foley
+
+ChatGPT Sound, 30 December 2026. The same Study directory contains these edited 48 kHz recordings.
+
+* **Reading Room** (`ReadingRoom.wav`) is a 28 second stereo interior with a four second equal-power overlap. It crossfades with Quadrangle as the player enters the teaching spaces.
+* **Library steps** (`Parquet1.wav` to `Parquet8.wav`) are individually cut, downmixed and levelled wood floor contacts. The courtyard keeps the six limestone takes.
+* **Writing desk** (`Key1.wav` to `Key5.wav`, `PenClick.wav`) contains short mono taps cut from the same recording. Key taps vary with text changes. Pen clicks punctuate other panel changes.
+* **Register stamp** (`Record.wav`) is a single trimmed and levelled mono impression for a displayed receipt. The stamp conveys recording only.
+* **Leena** (`CoachChime.wav`) is a stereo two-note cue for opening the coach. Silence after the decay was trimmed. All dialogue remains text.
+
+All cues remain optional. Master and silent mode cover the full mix. The soundstage prefab exposes the existing courtyard, birds, shoes, desk and interface channels plus Music, Interior, Paper and Coach. Paper follows the module lead taking and returning the packet. DuckLevel controls temporary attenuation behind close actions. Long Study clips use in-memory Vorbis and short one-shots use PCM. Source editing parameters are in `SourceArt/Demo02/Tools/prepare_study_audio.py`. The playable clips are saved with their import settings. No generator or online connection is required to play.
+ChatGPT Sound, 30 December 2026. **Loose pages** (LeafTurn1.wav, LeafTurn2.wav and LeafTurn3.wav in the Study folder) uses three separate textbook movements, trimmed, downmixed, faded and levelled for inspecting individual studio passages.

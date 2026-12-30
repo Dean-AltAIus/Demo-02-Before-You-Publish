@@ -170,8 +170,8 @@ namespace Altaius.Demo02.UI
                 }
             }
             if(title&&r.width>95&&r.height>24)
-                Signet(m,new Vector2(r.xMin+Mathf.Min(34,r.width*.115f),r.center.y),
-                    Mathf.Min(1.05f,r.height/42,r.width/240),TitleAction);
+                Signet(m,new Vector2(r.xMin+Mathf.Min(41,r.width*.122f),r.center.y),
+                    Mathf.Min(1.18f,r.height/39,r.width/240),TitleAction);
         }
 
         void V(VertexHelper m,Vector2 p,Color c,float z)

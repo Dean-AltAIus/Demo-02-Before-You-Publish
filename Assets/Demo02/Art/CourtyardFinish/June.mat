@@ -29,7 +29,7 @@ Material:
     m_Colors:
     - _Blue: {r: 0.365, g: 0.598, b: 0.8, a: 1}
     - _Horizon: {r: 0.82, g: 0.91, b: 1, a: 1}
-    - _Sun: {r: -0.29931745, g: 0.64278764, b: 0.70514774, a: 0}
+    - _Sun: {r: -0.42824778, g: 0.7668623, b: -0.478044, a: 0}
     - _Zenith: {r: 0.097, g: 0.295, b: 0.572, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

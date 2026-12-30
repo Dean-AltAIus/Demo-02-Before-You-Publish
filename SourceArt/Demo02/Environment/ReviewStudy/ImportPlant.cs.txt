@@ -1,0 +1,17 @@
+var dest="Assets/Demo02/Art/CourtyardFinish/Office rosette candidate.asset";
+if(Application.isPlaying||EditorApplication.isCompiling||EditorApplication.isUpdating||System.IO.File.Exists(dest)||!System.IO.File.Exists("Temp/Frond.bin"))return "held";
+var mesh=new Mesh{name="Office rosette candidate"};
+try{
+using(var reader=new System.IO.BinaryReader(System.IO.File.OpenRead("Temp/Frond.bin"))){
+var n=reader.ReadInt32();if(n>18000||n<1000)return "wrong plant";var xyz=new Vector3[n];var norms=new Vector3[n];var uv=new Vector2[n];var colors=new Color32[n];
+Func<Vector3> get=()=>{float x=reader.ReadSingle(),y=reader.ReadSingle(),z=reader.ReadSingle();return Quaternion.AngleAxis(28f,Vector3.forward)*new Vector3(-x,z,y);};
+for(int j=0;j<n;j++){xyz[j]=get()/.45f;norms[j]=get();uv[j]=new Vector2(reader.ReadSingle(),reader.ReadSingle());colors[j]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());}
+int size=reader.ReadInt32();if(size<3||size>200000||size%3!=0)return "index count";int[] ix=new int[size];for(int j=0;j<ix.Length;j++)ix[j]=reader.ReadInt32();
+if(reader.BaseStream.Position!=reader.BaseStream.Length)return "layout";
+if(ix.Any(idx=>idx<0||idx>=n))return "index range";mesh.vertices=xyz;mesh.normals=norms;mesh.uv=uv;mesh.colors32=colors;mesh.triangles=ix;mesh.RecalculateBounds();mesh.RecalculateTangents();
+}
+
+AssetDatabase.CreateAsset(mesh,dest);
+return AssetDatabase.GetAssetPath(mesh);
+}finally{if(!AssetDatabase.Contains(mesh))UnityEngine.Object.DestroyImmediate(mesh);}
+

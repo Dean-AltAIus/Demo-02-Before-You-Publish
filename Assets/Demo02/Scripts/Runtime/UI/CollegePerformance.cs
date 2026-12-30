@@ -51,6 +51,8 @@ namespace Altaius.Demo02.UI
                     foreach(var name in new[]{"Hips","Spine02","Spine","Head","LeftArm","RightArm",
                         "LeftForeArm","RightForeArm","LeftHand","RightHand","LeftUpLeg","RightUpLeg",
                         "LeftLeg","RightLeg","LeftFoot","RightFoot"})list.Add(this[name]);
+                    if(bones.TryGetValue("LeftToeBase",out var leftToe))list.Add(leftToe);
+                    if(bones.TryGetValue("RightToeBase",out var rightToe))list.Add(rightToe);
                     foreach(var t in fingers)if(t)list.Add(t);
                     joints=list.ToArray();
                     source=new Quaternion[joints.Length];
@@ -92,13 +94,15 @@ namespace Altaius.Demo02.UI
                 target=shoe.position;rotation=shoe.rotation;
                 pole=Vector3.ProjectOnPlane(knee.position-thigh.position,target-thigh.position);
             }
-            public void Restore(Vector3 forward)
+            public void Restore(Vector3 forward,Vector3 offset=default,Vector3 guide=default)
             {
+                var goal=target+offset;
                 Vector3 start=thigh.position;
                 float a=Vector3.Distance(knee.position,start),b=Vector3.Distance(shoe.position,knee.position);
-                Vector3 axis=(target-start).normalized;
-                float reach=Mathf.Clamp((target-start).magnitude,Mathf.Abs(a-b)+.0001f,a+b-.00001f);
-                var direction=Vector3.ProjectOnPlane(pole.sqrMagnitude<.000004f?forward:pole,axis).normalized;
+                Vector3 axis=(goal-start).normalized;
+                float reach=Mathf.Clamp((goal-start).magnitude,Mathf.Abs(a-b)+.0001f,a+b-.00001f);
+                var plane=guide.sqrMagnitude>0?guide:pole;
+                var direction=Vector3.ProjectOnPlane(plane.sqrMagnitude<.000004f?forward:plane,axis).normalized;
                 float along=(a*a-b*b+reach*reach)/(2*reach);
                 var bend=axis*along+direction*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
                 thigh.rotation=Quaternion.FromToRotation(knee.position-start,bend)*thigh.rotation;
@@ -106,6 +110,292 @@ namespace Altaius.Demo02.UI
                 shoe.rotation=rotation;
             }
         }
+        // Use the actual turn clip's placement as the neutral footprint.
+        // Each shoe stays in the old or new world frame except during its
+        // own step. The upper body continues to follow the original clip.
+        static void StepAcross(Rig r,CampusContactDirector contact,Arrival arrival)
+        {
+            float t=contact.TurnProgress,angle=contact.TurnAngle;
+            if(t>=1 || Mathf.Abs(angle)<.25f || (t<=0 && !arrival.CombinedTurn))return;
+            var centre=r.root.position;
+            float amount=Mathf.Clamp01(Mathf.Abs(angle)/55f);
+            var left=r["LeftFoot"];var right=r["RightFoot"];
+            var first=new Foot(left);var second=new Foot(right);
+            float unload=Mathf.Sin(Mathf.PI*t);
+            r["Hips"].position-=Vector3.up*(.012f*unload*amount);
+            void Step(Transform ankle,Foot chain,bool lead)
+            {
+                // Keep the closing shoe planted when it already faces the desk.
+                float phase=arrival.CombinedTurn ? (lead ? 1 : Mathf.InverseLerp(.06f,.94f,t)) :
+                    lead ? Mathf.InverseLerp(0,.44f,t) : Mathf.InverseLerp(.56f,1,t);
+                float placed=Mathf.SmoothStep(0,1,phase);
+                var yaw=Quaternion.AngleAxis((placed-t)*angle,Vector3.up);
+                var radius=ankle.position-centre;
+                radius.y=0;
+                float lift=.043f*Mathf.Sqrt(amount)*Mathf.Sin(Mathf.PI*phase);
+                var desired=yaw*ankle.rotation;
+                chain.Restore(r.root.forward,yaw*radius-radius+Vector3.up*lift);
+                ankle.rotation=desired;
+            }
+            Step(left,first,angle<0);
+            Step(right,second,angle>0);
+        }
+        // Preserve a support point in world space through the stance. The
+        // existing two-link solve retains the sampled knee plane and ankle roll.
+        // Calibration is in metres for the saved AcademicLearner rig only.
+        struct Support
+        {
+            bool held,tracking;
+            Vector3 anchor,lastRoot,release,velocity;
+            float lastRoll,heading,correction;
+
+            public void Apply(Transform ankle,Transform toe,Transform actor,float dt)
+            {
+                var heel=ankle.position;
+                var ball=toe.position;
+                float rise=heel.y-actor.position.y;
+                float tip=ball.y-actor.position.y;
+                float roll=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.127f,.153f,rise));
+                var axis=ball-heel;
+                float bearing=Mathf.Atan2(axis.x,axis.z)*Mathf.Rad2Deg;
+                // A cut can relocate the entire rig. A quick change of heading
+                // only moves the sampled ankle and must not drop the anchor.
+                if(tracking && (actor.position-lastRoot).sqrMagnitude>.0625f)this=default;
+                lastRoot=actor.position;
+                tracking=true;
+                if(held && (rise>.168f || tip>.056f))held=false;
+                if(!held && rise<.132f && tip<.047f)
+                {
+                    held=true;
+                    heading=bearing+correction;
+                    anchor=heel+release+Quaternion.AngleAxis(correction,Vector3.up)*axis*roll;
+                    lastRoll=roll;
+                }
+                if(held)
+                {
+                    correction=Mathf.DeltaAngle(bearing,heading);
+                    var planted=Quaternion.AngleAxis(correction,Vector3.up)*axis;
+                    anchor+=planted*(roll-lastRoll);
+                    lastRoll=roll;
+                    // Rotate the unloaded heel about the ball on toe-off.
+                    if(roll>.82f)
+                    {
+                        heading=Mathf.MoveTowardsAngle(heading,bearing,dt*300);
+                        correction=Mathf.DeltaAngle(bearing,heading);
+                        planted=Quaternion.AngleAxis(correction,Vector3.up)*axis;
+                    }
+                    release=anchor-(heel+planted*roll);
+                    release.y=0;
+                    velocity=Vector3.zero;
+                }
+                else
+                {
+                    correction=Mathf.MoveTowards(correction,0,dt*620);
+                    release=Vector3.SmoothDamp(release,Vector3.zero,ref velocity,.066f,3.8f,dt);
+                }
+                // The rounded toe extends beyond the last joint. At mid-swing
+                // the tip can graze the floor even with a high ankle. Fade
+                // clearance in and out on the measured, unloaded part of the arc.
+                float free=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.044f,.065f,tip)) *
+                           Mathf.SmoothStep(0,1,Mathf.InverseLerp(.134f,.169f,rise));
+                var offset=release;
+                if(!held)offset.y=.018f*free;
+                if(offset.sqrMagnitude>.00000001f)new Foot(ankle).Restore(actor.forward,offset);
+                if(Mathf.Abs(correction)>.001f)ankle.rotation=Quaternion.AngleAxis(correction,Vector3.up)*ankle.rotation;
+            }
+        }
+        // A contact owns its travel distance and stop clock. The manually
+        // sampled animation can change underneath this pair of world anchors.
+        readonly struct Print
+        {
+            public readonly Vector3 point;
+            public readonly Quaternion rotation;
+            public Print(Vector3 p,Quaternion q){point=p;rotation=q;}
+            public Print(Transform ankle):this(ankle.position,ankle.rotation){}
+            public Print InFrame(Vector3 origin,Quaternion yaw)
+                =>new Print(origin+yaw*point,yaw*rotation);
+            public static Print Relative(Transform root,Transform ankle)
+            {
+                var inverse=Quaternion.Inverse(root.rotation);
+                return new Print(inverse*(ankle.position-root.position),inverse*ankle.rotation);
+            }
+        }
+
+        sealed class Arrival
+        {
+            // The saved idle and first turn pose share the same two shoes.
+            // Keep their actual asymmetric offsets and bind rotations.
+            Print neutralL,neutralR,left,right;
+            Quaternion toeL,toeR;
+            Vector3 origin,heading;
+            Quaternion facing;
+            float distance,stride,travelled,overlap,firstFraction;
+            int count,index;
+            bool ready,active,swingLeft;
+            Vector3 hipOffset,hipVelocity;
+            float brakeTime;
+            public bool CombinedTurn { get; private set; }
+            public void Reset(){active=false;}
+            public void Remember(Rig r)
+            {
+                var l=r["LeftFoot"];var h=r["RightFoot"];
+                float height=r.root.position.y+.11875f;
+                if(Mathf.Abs(l.position.y-height)>.0005f || Mathf.Abs(h.position.y-height)>.0005f)return;
+                neutralL=Print.Relative(r.root,l);
+                neutralR=Print.Relative(r.root,h);
+                toeL=r["LeftToeBase"].localRotation;
+                toeR=r["RightToeBase"].localRotation;
+                ready=true;
+            }
+
+            void Begin(Rig r,CampusContactDirector contact,Vector3 delta)
+            {
+                left=new Print(r["LeftFoot"]);right=new Print(r["RightFoot"]);
+                if(!ready)
+                {
+                    neutralL=Print.Relative(r.root,r["LeftFoot"]);
+                    neutralR=Print.Relative(r.root,r["RightFoot"]);
+                }
+                origin=r.root.position;
+                distance=delta.magnitude;
+                heading=distance>.0001f?delta/distance:r.root.forward;
+                facing=Quaternion.LookRotation(heading);
+                // Swing the unloaded or trailing shoe first. The initial
+                // half stride starts with the feet side by side.
+                float rise=left.point.y-right.point.y;
+                swingLeft=Mathf.Abs(rise)>.008f?rise>0:Vector3.Dot(right.point-left.point,heading)>=-.006f;
+                count=Mathf.Max(1,Mathf.CeilToInt(distance/.515f+.4f));
+                stride=distance/(count-.4f);
+                // A tiny sidestep can take just one motor tick. Finish its
+                // first swing during the existing stop before changing feet.
+                float speed=Mathf.Max(.01f,contact.Gameplay.Motor.MoveSpeed);
+                overlap=contact.StopClip?Mathf.Clamp((.165f-distance/speed)/Mathf.Max(.001f,contact.StopClip.length),0,.46f):0;
+                firstFraction=(distance/speed)/Mathf.Max(.0001f,distance/speed+(contact.StopClip?contact.StopClip.length*overlap:0));
+                hipOffset=r["Hips"].position-r.root.position;
+                hipVelocity=Vector3.zero;
+                CombinedTurn=false;
+                brakeTime=0;
+                travelled=0;index=0;active=true;
+            }
+
+            static Print Swing(Print from,Print to,float t,Print neutral)
+            {
+                if(t<=0)return from;
+                if(t>=1)return to;
+                float span=Vector3.Distance(from.point,to.point);
+                float amount=Mathf.Clamp01(span/.33f+Quaternion.Angle(from.rotation,to.rotation)/180f);
+                float u=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.065f,.935f,t));
+                var angle=Quaternion.Slerp(from.rotation,to.rotation,u);
+                var p=Vector3.Lerp(from.point,to.point,u);
+                // Turn the heel up about the toe on departure and lower the
+                // toe about the heel on arrival. Pitch is in shoe space via
+                // the measured neutral ankle rotation, not the bone's X axis.
+                float arc=Mathf.Sin(Mathf.PI*t);
+                float pitch=amount*arc*(t<.5f?19f:10f)*Mathf.Cos(Mathf.PI*t);
+                p.y+=(.032f*amount+.034f*Mathf.Clamp01(span/.52f))*arc;
+                var frame=angle*Quaternion.Inverse(neutral.rotation);
+                var pivot=frame*new Vector3(0,-.11875f,t<.5f?.146f:-.043f);
+                var rock=Quaternion.AngleAxis(pitch,frame*Vector3.right);
+                return new Print(p+(pivot-rock*pivot),rock*angle);
+            }
+
+            static float LowerBy(Transform ankle,Vector3 goal)
+            {
+                var knee=ankle.parent;var hip=knee.parent;
+                float length=Vector3.Distance(hip.position,knee.position)+Vector3.Distance(knee.position,ankle.position)-.00015f;
+                var d=hip.position-goal;
+                float height=Mathf.Sqrt(Mathf.Max(0,length*length-d.x*d.x-d.z*d.z));
+                return Mathf.Max(0,d.y-height);
+            }
+            static void Place(Transform ankle,Print pose,Vector3 guide)
+            {
+                new Foot(ankle).Restore(guide,pose.point-ankle.position,guide);
+                ankle.rotation=pose.rotation;
+            }
+
+            public void Apply(Rig r,CampusContactDirector contact)
+            {
+                bool stopping=contact.VisiblePhase=="Stop";
+                var delta=contact.StanceDelta;
+                if(!active)Begin(r,contact,delta);
+                var l=left;var h=right;
+                if(distance>.0001f)
+                {
+                    travelled=stopping?distance:Mathf.Max(travelled,distance-delta.magnitude);
+                    // Each intermediate shoe lands midway through its ensuing
+                    // support interval. Commit once, even across skipped frames.
+                    while(index<count-1 && travelled>=(index+.6f)*stride)
+                    {
+                        var centre=origin+heading*((index+1.1f)*stride);
+                        centre.y=r.root.position.y;
+                        if(swingLeft)left=neutralL.InFrame(centre,facing);
+                        else right=neutralR.InFrame(centre,facing);
+                        index++;swingLeft=!swingLeft;
+                    }
+                    l=left;h=right;
+                    float start=index==0?0:(index-.4f)*stride;
+                    float phase=Mathf.InverseLerp(start,(index+.6f)*stride,travelled);
+                    bool last=index==count-1;
+                    var centreGoal=origin+heading*((index+1.1f)*stride);
+                    centreGoal.y=r.root.position.y;
+                    var yaw=facing;
+                    if(last)
+                    {
+                        // The controller may settle inside its tolerance,
+                        // or still be rotating on a very short move.
+                        centreGoal=stopping?r.root.position:r.root.position+delta;
+                        var motor=contact.Gameplay.Motor;
+                        float remaining=delta.magnitude/Mathf.Max(.01f,motor.MoveSpeed);
+                        yaw=stopping?r.root.rotation:Quaternion.RotateTowards(r.root.rotation,facing,motor.TurnSpeed*remaining);
+                        if(overlap>0)phase=stopping?
+                            Mathf.Lerp(firstFraction,1,contact.StopProgress/overlap):phase*firstFraction;
+                    }
+                    else phase=Mathf.Clamp01(phase/.94f);
+                    if(swingLeft)l=Swing(left,neutralL.InFrame(centreGoal,yaw),phase,neutralL);
+                    else h=Swing(right,neutralR.InFrame(centreGoal,yaw),phase,neutralR);
+                    if(stopping)
+                    {
+                        float close=Mathf.InverseLerp(overlap,.86f,contact.StopProgress);
+                        float turn=contact.ClosingYaw;
+                        CombinedTurn=contact.TurnClip && Mathf.Abs(turn)>.25f && Mathf.Abs(turn)<72f &&
+                            (swingLeft ? turn>0 : turn<0);
+                        if(CombinedTurn)yaw=Quaternion.AngleAxis(turn,Vector3.up)*yaw;
+                        if(swingLeft)h=Swing(right,neutralR.InFrame(centreGoal,yaw),close,neutralR);
+                        else l=Swing(left,neutralL.InFrame(centreGoal,yaw),close,neutralL);
+                    }
+                }
+                // Keep both targets inside their actual two-link reach.
+                // Only the captured pelvis moves, never the controller.
+                var a=r["LeftFoot"];var b=r["RightFoot"];
+                var pelvis=r["Hips"];
+                if(stopping && contact.StopClip)
+                {
+                    // Preserve weight across the clip change, using the actual
+                    // stop clock so pausing does not advance the recovery.
+                    float at=contact.StopProgress*contact.StopClip.length;
+                    float tick=Mathf.Max(0,at-brakeTime);
+                    var target=pelvis.position-r.root.position;
+                    if(tick>0)hipOffset=Vector3.SmoothDamp(hipOffset,target,ref hipVelocity,.105f,1.1f,tick);
+                    float settle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.6f,.97f,contact.StopProgress));
+                    pelvis.position=r.root.position+Vector3.Lerp(hipOffset,target,settle);
+                    brakeTime=at;
+                }
+                float drop=Mathf.Max(LowerBy(a,l.point),LowerBy(b,h.point));
+                if(drop>0)r["Hips"].position-=Vector3.up*drop;
+                hipOffset=pelvis.position-r.root.position;
+                Place(a,l,r.root.forward-r.root.right*.08f);
+                Place(b,h,r.root.forward+r.root.right*.08f);
+                if(ready)
+                {
+                    r["LeftToeBase"].localRotation=toeL;
+                    r["RightToeBase"].localRotation=toeR;
+                }
+            }
+        }
+        readonly Arrival arrival=new Arrival();
+
+
+        Support leftSupport,rightSupport;
         void Balance(Rig r,float weight)
         {
             var hips=r["Hips"];
@@ -209,17 +499,23 @@ namespace Altaius.Demo02.UI
         }
         void Awake()
         {
-            if(!Cast || !Cast.Learner || !Cast.Learner.Learner || !Cast.Lead || !Cast.Colleague)
-            {enabled=false;return;}
-            learner=new Rig(Cast.Learner.Learner);
-            lead=new Rig(Cast.Lead);
-            peer=new Rig(Cast.Colleague);
             if(CoachHead && CoachBody)
             {
                 headRest=CoachHead.localRotation;
                 bodyRest=CoachBody.localRotation;
                 hoverRest=CoachBody.localPosition;
             }
+        }
+        // The Animator references survive an editor script reload. The
+        // managed bone dictionaries do not. Recover them before LateUpdate
+        // without capturing the coach's animated pose as a new rest pose.
+        void OnEnable()
+        {
+            if(!Cast || !Cast.Learner || !Cast.Learner.Learner || !Cast.Lead || !Cast.Colleague)
+            {enabled=false;return;}
+            learner??=new Rig(Cast.Learner.Learner);
+            lead??=new Rig(Cast.Lead);
+            peer??=new Rig(Cast.Colleague);
         }
         // Redirect the elbow about the shoulder to wrist axis while preserving
         // both endpoints and the palm's world rotation on the page.
@@ -326,6 +622,8 @@ namespace Altaius.Demo02.UI
         void OnDisable()
         {
             ClearOffsets();
+            leftSupport=rightSupport=default;
+            arrival.Reset();
             Shader.SetGlobalVector(Lift, Vector4.zero);
         }
         void GroundLearner()
@@ -342,27 +640,37 @@ namespace Altaius.Demo02.UI
         void LateUpdate()
         {
             if(!Cast || !Cast.UI || Cast.UI.Lifecycle?.Paused==true)return;
-            GroundLearner();
             bool reduced=Cast.UI.Applied?.ReducedMotion==true;
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
             if(!reduced)clock+=dt;
             Portrait(reduced);
-            if(!Cast.isActiveAndEnabled || !Cast.UI.Host || Cast.UI.Host.Session==null)return;
+            if(!Cast.isActiveAndEnabled || !Cast.UI.Host || Cast.UI.Host.Session==null){GroundLearner();return;}
             float motion=reduced?0:Gestures;
             learner.Capture();
             lead.Capture();
             peer.Capture();
             var contact=Cast.Learner;
+            bool arriving=contact.Busy && (contact.VisiblePhase=="Travel" || contact.VisiblePhase=="Stop");
+            if(!arriving)arrival.Reset();
             if(!contact.Busy || contact.VisiblePhase=="Travel")
             {
                 var motor=contact.Gameplay.Motor;
                 float speed=Mathf.Clamp01(motor.CurrentSpeed/Mathf.Max(.01f,motor.MoveSpeed));
                 travel=Mathf.MoveTowards(travel,speed,dt*6);
                 Student(learner,travel,motion);
+                if(speed<.001f && travel<.001f)arrival.Remember(learner);
+                if(!arriving && travel>.001f)
+                {
+                    leftSupport.Apply(learner["LeftFoot"],learner["LeftToeBase"],learner.root,dt);
+                    rightSupport.Apply(learner["RightFoot"],learner["RightToeBase"],learner.root,dt);
+                }
+                else leftSupport=rightSupport=default;
             }
             else
             {
                 travel=0;
+                leftSupport=rightSupport=default;
+                if(contact.VisiblePhase=="Turn")StepAcross(learner,contact,arrival);
                 if(contact.VisiblePhase=="Contact" || contact.VisiblePhase=="Recovery" || contact.VisiblePhase=="Approach")
                 {
                     var r=learner;
@@ -378,6 +686,8 @@ namespace Altaius.Demo02.UI
                     }
                 }
             }
+            if(arriving)arrival.Apply(learner,contact);
+            GroundLearner();
             // Only blend from settled free hands. Prop clips always have priority.
             bool free=!contact.Busy && travel<.02f;
             var relative=Cast.Lead.transform.InverseTransformPoint(learner.root.position);

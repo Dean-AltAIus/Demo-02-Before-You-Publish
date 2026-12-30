@@ -61,7 +61,7 @@ namespace Altaius.Demo02.Tests
         }
 
         [UnityTest, Timeout(120000)]
-        public IEnumerator TitleRoutesRestoreCameraAndLeaveNoLearnerEvidence()
+        public IEnumerator TitlePanelsKeepTheOpeningCameraAndLeaveNoLearnerEvidence()
         {
             EditorSceneManager.OpenScene(ScenePath);
             yield return new EnterPlayMode();
@@ -82,7 +82,10 @@ namespace Altaius.Demo02.Tests
 
             title.Secondary.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("settings"));
-            Assert.That(stage.Owned, Is.False);
+            Assert.That(stage.Owned, Is.True);
+            Assert.That(stage.Rig.enabled, Is.False);
+            Assert.That(stage.Tableau.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(stage.Rig.transform.position,stage.Tableau.View.position),Is.LessThan(.001f));
             view.Staged.TextScale = originalScale == 2f ? 1f : 2f;
             settings.Secondary.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("title"));
@@ -91,7 +94,10 @@ namespace Altaius.Demo02.Tests
 
             title.TitleLayout.PresenterRow.Action.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("brief"));
-            Assert.That(stage.Owned, Is.False);
+            Assert.That(stage.Owned, Is.True);
+            Assert.That(stage.Rig.enabled, Is.False);
+            Assert.That(stage.Tableau.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(stage.Rig.transform.position,stage.Tableau.View.position),Is.LessThan(.001f));
             var brief = view.Surfaces.Single(x => x.SurfaceId == "brief");
             Assert.That(brief.Heading.text, Does.Contain("walkthrough"));
             brief.Tertiary.onClick.Invoke();
@@ -100,7 +106,10 @@ namespace Altaius.Demo02.Tests
 
             title.Tertiary.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("confirmation"));
-            Assert.That(stage.Owned, Is.False);
+            Assert.That(stage.Owned, Is.True);
+            Assert.That(stage.Rig.enabled, Is.False);
+            Assert.That(stage.Tableau.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(stage.Rig.transform.position,stage.Tableau.View.position),Is.LessThan(.001f));
             view.Back();
             Assert.That(view.SurfaceId, Is.EqualTo("title"));
             Assert.That(stage.Owned, Is.True);
@@ -112,7 +121,10 @@ namespace Altaius.Demo02.Tests
 
             title.Primary.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("brief"));
-            Assert.That(stage.Owned, Is.False);
+            Assert.That(stage.Owned, Is.True);
+            Assert.That(stage.Rig.enabled, Is.False);
+            Assert.That(stage.Tableau.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Vector3.Distance(stage.Rig.transform.position,stage.Tableau.View.position),Is.LessThan(.001f));
             brief.Secondary.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("title"));
             Assert.That(stage.Owned, Is.True);
@@ -155,8 +167,13 @@ namespace Altaius.Demo02.Tests
 
             title.Primary.onClick.Invoke();
             view.Surfaces.Single(x => x.SurfaceId == "brief").Primary.onClick.Invoke();
-            for (var i = 0; i < 3; i++) yield return null;
+            Assert.That(view.SurfaceId, Is.EqualTo("loading"));
+            Assert.That(view.TitleStage.Owned, Is.True);
+            var deadline = Time.realtimeSinceStartup + 8f;
+            while (view.SurfaceId == "loading" && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(view.SurfaceId, Is.EqualTo("onramp"));
+            Assert.That(view.TitleStage.Owned, Is.False);
+            Assert.That(view.TitleStage.Tableau.gameObject.activeSelf, Is.False);
             Assert.That(onramp.Primary.GetComponentInChildren<UnityEngine.UI.Text>().text, Is.EqualTo("Continue to campus"));
             onramp.Primary.onClick.Invoke();
             Assert.That(view.SurfaceId, Is.EqualTo("world"));

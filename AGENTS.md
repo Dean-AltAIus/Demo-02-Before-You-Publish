@@ -31,3 +31,12 @@ Keep the Demo 02 courtyard visibly alive behind the start menu through restraine
 - Preserve existing cast roles. Before inventing any personal character name, read C:/Users/mokde/.codex/skills/simulation-character-registry/SKILL.md, refresh its registry, check variants and reserve the name.
 
 For Unity authoring read C:/Users/mokde/.codex/skills/unity-editable-scene-authoring/SKILL.md. Apply Dean's current session instructions before historical pack guidance.
+
+## Foot planting in all games and simulations
+
+Dean requires stable foot contact in every game and simulation. During each stance, anchor the supporting part of the foot to the actual ground or moving support until lift-off. Preserve natural heel strike, roll, toe pivot and swing. Prevent sliding, hovering, clipping and snapping through starts, stops, turns, transitions, idles, gestures, interaction sequences and automated movement. Match movement and stride, and correct the rig or contact solve where needed. Verify supporting foot drift and sole height in the engine and inspect motion at normal speed from relevant angles for all grounded characters. A still pose alone cannot pass. Apply at the next authorised session for each project and respect pauses.
+
+
+## Anatomical joint placement and natural bending
+
+Dean requires anatomically correct joints in every project, including still poses, rigs, animation, clothing and procedural motion. Locate each joint at its anatomical pivot before posing. Bend limbs at the shoulder, elbow, wrist, hip, knee, ankle and other real articulations within natural ranges. Fingers and thumbs may curl and spread naturally at their actual knuckles and interphalangeal joints. Keep each bone segment straight and stable in length between pivots. Never bend midway along a forearm, upper arm, thigh, shin, finger segment or other rigid bone. Preserve natural forearm rotation and soft tissue movement without introducing false hinges. Align cuffs, sleeves, footwear and held props to the body. Correct the skeleton, weights and pose at the source. A cosmetic patch cannot substitute for a correct joint. Inspect joint centres, contact, silhouette and deformation in the actual view and from multiple angles through motion and transitions. A visible false bend blocks acceptance even when numerical checks pass. Apply on the next authorised work session and respect pauses.
